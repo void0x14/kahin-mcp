@@ -403,6 +403,104 @@ _DEEP_ACTIVE_ELEMENT_JS = (
 )
 
 
+async def _wait_selector_mounted(
+    tool: str,
+    selector: str,
+    frame_id: str | None,
+    session_id: str,
+    timeout: float,
+) -> str | None:
+    """Fast <1ms readiness probe; poll every 0.1s if selector is not yet mounted."""
+    probe_expr = (
+        "(() => {"
+        f"  const el = {selector_js(selector)};"
+        "  if (!el) return {state: 'missing'};"
+        "  if (el.disabled === true || (el.matches && el.matches(':disabled')) || el.getAttribute?.('aria-disabled') === 'true') return {state: 'disabled'};"
+        "  const r = el.getBoundingClientRect ? el.getBoundingClientRect() : {width: 0, height: 0};"
+        "  const cs = getComputedStyle(el);"
+        "  if (r.width <= 0 || r.height <= 0 || cs.display === 'none' || cs.visibility === 'hidden') return {state: 'hidden'};"
+        "  return {state: 'ready'};"
+        "})()"
+    )
+    loop = asyncio.get_running_loop()
+    start = loop.time()
+    deadline = start + max(0.0, float(timeout))
+    last_state = "missing"
+    while True:
+        res = await _safe_mirage_eval_result(tool, probe_expr, frame_id, session_id=session_id)
+        if isinstance(res, str):
+            return res
+        if not res.get("exceptionDetails"):
+            val, has_val = _evaluate_value(res)
+            if has_val and isinstance(val, dict):
+                last_state = str(val.get("state") or "missing")
+                if last_state == "ready":
+                    return None
+                if last_state == "hidden" and (loop.time() - start) >= 1.5:
+                    return None
+        if loop.time() >= deadline:
+            break
+        await asyncio.sleep(0.1)
+    if last_state == "disabled":
+        return _json_error(tool, "element is disabled or read-only", "not_editable", selector=selector, timeout=timeout)
+    if last_state == "hidden":
+        return None
+    return _json_error(tool, "not found", "element_not_found", selector=selector, timeout=timeout)
+
+
+def _apply_caret_or_select_js(selector: str, clear: bool) -> str:
+    return (
+        "(() => {"
+        f"  const el = {selector_js(selector)};"
+        '  if (!el) return {"error": "not found", "code": "element_not_found"};'
+        f"{_editable_prepare_js(clear)}"
+        "  return {hasContent, needsClear, needsEndKey};"
+        "})()"
+    )
+
+
+async def _ensure_focus_caret_end(
+    tool: str,
+    selector: str,
+    frame_id: str | None,
+    session_id: str,
+) -> None:
+    """Ensure element holds focus and caret sits at end without double-clicking."""
+    expr = (
+        "(() => {"
+        f"  {_DEEP_ACTIVE_ELEMENT_JS}"
+        f"  const el = {selector_js(selector)};"
+        "  if (!el) return {ok: false};"
+        "  const doc = el.ownerDocument || document;"
+        "  const active = deepActive();"
+        "  if (active !== el) el.focus();"
+        "  const ready = deepActive() === el;"
+        "  if (ready) {"
+        "    if (el.isContentEditable) {"
+        "      const r = doc.createRange(); r.selectNodeContents(el); r.collapse(false);"
+        "      const s = (doc.defaultView || window).getSelection();"
+        "      if (s) { s.removeAllRanges(); s.addRange(r); }"
+        "    } else if (typeof el.setSelectionRange === 'function') {"
+        "      const len = String(el.value || '').length;"
+        "      try { el.setSelectionRange(len, len); } catch (_) {}"
+        "    }"
+        "  }"
+        "  return {ok: ready};"
+        "})()"
+    )
+    res = await _safe_mirage_eval_result(tool, expr, frame_id, session_id=session_id)
+    if isinstance(res, dict):
+        val, has_val = _evaluate_value(res)
+        if has_val and isinstance(val, dict) and val.get("ok"):
+            return
+    pt = await _element_point(selector, frame_id, session_id=session_id, tool=tool)
+    if isinstance(pt, tuple):
+        await _dispatch_mouse("mousedown", pt[0], pt[1], button=0, buttons=1, session_id=session_id)
+        await _dispatch_mouse("mouseup", pt[0], pt[1], button=0, buttons=0, session_id=session_id)
+        await asyncio.sleep(0.02)
+        await _safe_mirage_eval_result(tool, expr, frame_id, session_id=session_id)
+
+
 async def _focus_element_once(
     tool: str,
     selector: str,
@@ -411,16 +509,27 @@ async def _focus_element_once(
     *,
     clear: bool = False,
 ) -> tuple[dict[str, Any], str | None]:
-    """Focus ``selector`` once and prepare caret/clear state."""
-    expr = (
+    """Focus ``selector`` (clicking if needed) BEFORE selecting/clearing or moving caret."""
+    focus_expr = (
         "(() => {"
+        f"  {_DEEP_ACTIVE_ELEMENT_JS}"
         f"  const el = {selector_js(selector)};"
         '  if (!el) return {"error": "not found", "code": "element_not_found"};'
-        f"{_editable_prepare_js(clear)}"
-        "  return {ready, hasDocFocus: Boolean(doc.hasFocus && doc.hasFocus()), beforeLength: before.length, beforePrefix: before.slice(0, 4096), password: inputType === 'password', needsClear, needsEndKey};"
+        "  const tag = String(el.tagName || '').toLowerCase();"
+        "  const inputType = String(el.type || '').toLowerCase();"
+        "  const editable = el.isContentEditable || tag === 'textarea' || (tag === 'input' && !['button','checkbox','file','hidden','image','radio','range','reset','submit'].includes(inputType));"
+        "  if (!editable) return {error: 'element is not editable', code: 'not_editable'};"
+        "  if (el.disabled || el.readOnly || el.getAttribute('aria-disabled') === 'true') return {error: 'element is disabled or read-only', code: 'not_editable'};"
+        "  el.scrollIntoView?.({block: 'center', inline: 'center', behavior: 'instant'});"
+        "  el.focus();"
+        "  const doc = el.ownerDocument || document;"
+        "  const active = deepActive();"
+        "  const ready = active === el || doc.activeElement === el;"
+        "  const before = el.isContentEditable ? String(el.textContent || '') : String(el.value || '');"
+        "  return {ready, hasDocFocus: Boolean(doc.hasFocus && doc.hasFocus()), beforeLength: before.length, beforePrefix: before.slice(0, 4096), password: inputType === 'password'};"
         "})()"
     )
-    res = await _safe_mirage_eval_result(tool, expr, frame_id, session_id=session_id)
+    res = await _safe_mirage_eval_result(tool, focus_expr, frame_id, session_id=session_id)
     if isinstance(res, str):
         return {}, res
     if res.get("exceptionDetails"):
@@ -438,11 +547,30 @@ async def _focus_element_once(
             px, py = pt
             await _dispatch_mouse("mousedown", px, py, button=0, buttons=1, session_id=session_id)
             await _dispatch_mouse("mouseup", px, py, button=0, buttons=0, session_id=session_id)
-    if prep.get("needsClear"):
+            await asyncio.sleep(0.02)
+
+    caret_res = await _safe_mirage_eval_result(
+        tool, _apply_caret_or_select_js(selector, clear), frame_id, session_id=session_id,
+    )
+    if isinstance(caret_res, str):
+        return prep, caret_res
+    caret_val, has_caret = _evaluate_value(caret_res)
+    needs_clear = bool(has_caret and isinstance(caret_val, dict) and caret_val.get("needsClear"))
+    needs_end = bool(has_caret and isinstance(caret_val, dict) and caret_val.get("needsEndKey"))
+    prep["needsClear"] = needs_clear
+    if needs_clear:
         err = await _dispatch_named_key(tool, "Backspace", session_id)
         if err:
             return prep, err
-    elif prep.get("needsEndKey"):
+        _, cur_len, _, _ = await _read_control_value(tool, selector, frame_id, session_id)
+        if cur_len and cur_len > 0:
+            err = await _dispatch_named_key(tool, "Control+a", session_id)
+            if err:
+                return prep, err
+            err = await _dispatch_named_key(tool, "Backspace", session_id)
+            if err:
+                return prep, err
+    elif needs_end:
         err = await _dispatch_named_key(tool, "End", session_id)
         if err:
             return prep, err
@@ -454,8 +582,8 @@ async def _read_control_value(
     selector: str | None,
     frame_id: str | None,
     session_id: str,
-) -> tuple[str | None, int | None, bool]:
-    """Read current value, length, and password flag from selector or active element."""
+) -> tuple[str | None, int | None, bool, int]:
+    """Read current value, length, password flag, and maxLength from selector or active element."""
     target = selector_js(selector) if selector else "null"
     expr = (
         "(() => {"
@@ -471,21 +599,24 @@ async def _read_control_value(
         "    try { const wv = el.wrappedJSObject.value; if (wv !== undefined && wv !== null) val = wv; } catch (_) {}"
         "  }"
         "  const text = val == null ? '' : String(val);"
-        f"  return {{value: isPassword ? '[redacted]' : text.slice(0, {_MAX_RETURNED_TEXT}), length: text.length, isPassword}};"
+        "  const maxLength = typeof el.maxLength === 'number' && el.maxLength > 0 ? el.maxLength : -1;"
+        f"  return {{value: isPassword ? '[redacted]' : text.slice(0, {_MAX_RETURNED_TEXT}), length: text.length, isPassword, maxLength}};"
         "})()"
     )
     res = await _safe_mirage_eval_result(tool, expr, frame_id, session_id=session_id)
     if isinstance(res, str) or res.get("exceptionDetails"):
-        return None, None, False
+        return None, None, False, -1
     parsed, has_val = _evaluate_value(res)
     if not has_val or not isinstance(parsed, dict):
-        return None, None, False
+        return None, None, False, -1
     val = parsed.get("value")
     length = parsed.get("length")
+    max_len = parsed.get("maxLength")
     return (
         val if isinstance(val, str) else None,
         length if isinstance(length, int) else None,
         bool(parsed.get("isPassword")),
+        max_len if isinstance(max_len, int) else -1,
     )
 
 
@@ -498,9 +629,14 @@ async def _dispatch_text_keys(
     frame_id: str | None,
     session_id: str,
     cadence: list[float] | None = None,
+    timeout: float = 10.0,
 ) -> tuple[dict[str, Any] | None, str | None]:
-    """Dispatch text via ``resolve_dynamic_flow`` + ``resolve_key`` (1:1 replay on learned sites)."""
+    """Dispatch text via ``resolve_dynamic_flow`` + ``resolve_key`` with zero silent truncation."""
     normalized = text_value.replace("\r\n", "\n")
+    if selector:
+        wait_err = await _wait_selector_mounted(tool, selector, frame_id, session_id, timeout)
+        if wait_err:
+            return None, wait_err
     sel_expr = selector_js(selector) if selector else None
     engine = _mirage_engine()
     fate = _get_fate()
@@ -532,7 +668,7 @@ async def _dispatch_text_keys(
     total = len(normalized)
     for index, ch in enumerate(normalized):
         if selector and index > 0 and needs_refocus:
-            await _focus_element_once(tool, selector, frame_id, session_id, clear=False)
+            await _ensure_focus_caret_end(tool, selector, frame_id, session_id)
         spec = resolve_key(ch)
         _, _, key_err = await _dispatch_key_spec(tool, spec, session_id)
         if key_err:
@@ -552,36 +688,54 @@ async def _dispatch_text_keys(
                     reaction,
                 )
 
-    final_val, final_len, final_pw = await _read_control_value(tool, selector, frame_id, session_id)
-    # If a dynamic flow's 1:1 replay (or first run) drifted (partial text due to
-    # mid-typing React/Clerk re-render/blur), delta-update FateDB and re-run once
-    # with per-key refocus enabled.
-    if (
-        selector
-        and not is_password
-        and not final_pw
-        and flow_ctx.get("frameworks")
-        and final_val != normalized
-        and not needs_refocus
-    ):
-        if flow_ctx.get("origin") and flow_ctx.get("flowKey"):
+    final_val, final_len, final_pw, max_len = await _read_control_value(tool, selector, frame_id, session_id)
+    expected = normalized[:max_len] if max_len > 0 else normalized
+    if selector and not is_password and not final_pw and final_val != expected:
+        await asyncio.sleep(0.03)
+        final_val, final_len, final_pw, max_len = await _read_control_value(tool, selector, frame_id, session_id)
+        expected = normalized[:max_len] if max_len > 0 else normalized
+
+    if selector and not is_password and not final_pw and final_val != expected:
+        if flow_ctx.get("origin") and flow_ctx.get("flowKey") and flow_ctx.get("frameworks"):
             fate.record_flow_reaction(
                 str(flow_ctx["origin"]),
                 str(flow_ctx.get("path") or "/"),
                 str(flow_ctx["flowKey"]),
                 {"remountsOnKey": True, "dropsFocusOnKey": True},
             )
-        await _focus_element_once(tool, selector, frame_id, session_id, clear=True)
+        _, ref_err = await _focus_element_once(tool, selector, frame_id, session_id, clear=True)
+        if ref_err:
+            return None, ref_err
         for index, ch in enumerate(normalized):
             if index > 0:
-                await _focus_element_once(tool, selector, frame_id, session_id, clear=False)
+                await _ensure_focus_caret_end(tool, selector, frame_id, session_id)
             spec = resolve_key(ch)
             _, _, key_err = await _dispatch_key_spec(tool, spec, session_id)
             if key_err:
                 return None, key_err
             if cadence is not None and index < total - 1 and index < len(cadence) and cadence[index] > 0:
                 await asyncio.sleep(cadence[index] / 1000.0)
-        final_val, final_len, final_pw = await _read_control_value(tool, selector, frame_id, session_id)
+        final_val, final_len, final_pw, max_len = await _read_control_value(tool, selector, frame_id, session_id)
+        expected = normalized[:max_len] if max_len > 0 else normalized
+
+    if selector and not is_password and not final_pw and final_val != expected and cadence is None and normalized:
+        _, ref_err = await _focus_element_once(tool, selector, frame_id, session_id, clear=True)
+        if not ref_err:
+            await _safe_mirage_call(tool, "Page.insertText", {"text": normalized}, session_id=session_id)
+            await asyncio.sleep(0.03)
+            final_val, final_len, final_pw, max_len = await _read_control_value(tool, selector, frame_id, session_id)
+            expected = normalized[:max_len] if max_len > 0 else normalized
+
+    if selector and not is_password and not final_pw and final_val != expected:
+        return None, _json_error(
+            tool,
+            f"typed value truncated or rejected (expected {len(expected)} chars, got {len(final_val or '')})",
+            "input_truncated",
+            selector=selector,
+            expectedLength=len(expected),
+            actualLength=len(final_val or ""),
+            value=final_val,
+        )
 
     return {
         "typed_length": total,
@@ -1321,10 +1475,12 @@ async def mirage_type(
     return_snapshot: bool = False,
     frame_id: str | None = None,
     clear: bool = True,
+    timeout: float = 10.0,
 ) -> str:
     """Mirage: focus an element and type text via Page.insertText (Juggler's
     real text-insertion method). By default ``clear=True`` replaces any existing
-    value; ``clear=False`` places the caret at the end and appends.
+    value; ``clear=False`` places the caret at the end and appends. Waits up
+    to ``timeout`` seconds for the selector to mount.
     ``return_snapshot`` appends a fresh ``kahin_mirage_snapshot`` to the
     result. frame_id: target an iframe (kahin_mirage_frame_tree); main frame default."""
     selector_value, error = _text_arg(
@@ -1341,6 +1497,7 @@ async def mirage_type(
         return error
     if not isinstance(clear, bool):
         return _json_error("kahin_mirage_type", "clear must be a boolean", "invalid_argument", field="clear")
+    timeout_value = _bounded_float(timeout, minimum=0.0, maximum=_MAX_WAIT_TIMEOUT, default=10.0)
     async with _healer_ref.safe(
         "kahin_mirage_type", selector=selector_value[:80], text_length=len(text_value or ""), frame_id=frame_id, clear=clear,
     ):
@@ -1348,6 +1505,9 @@ async def mirage_type(
         if capture_error:
             return capture_error
         assert session_id is not None
+        wait_err = await _wait_selector_mounted("kahin_mirage_type", selector_value, frame_id, session_id, timeout_value)
+        if wait_err:
+            return wait_err
         flow_ctx = await resolve_dynamic_flow(
             _mirage_engine(), session_id, frame_id,
             selector=selector_value, selector_expr=selector_js(selector_value),
@@ -2038,11 +2198,13 @@ async def mirage_key_press(
     text: str | None = None,
     selector: str | None = None,
     frame_id: str | None = None,
+    timeout: float = 10.0,
 ) -> str:
     """Mirage: press one key or modifier chord (e.g. ``Enter``, ``-``, ``@``,
     ``Control+a``, ``Shift+Tab``) via Juggler ``Page.dispatchKeyEvent``.
     Missing, ``Unidentified``, or invalid ``code``/``key_code`` are resolved
-    automatically. Optional ``selector`` focuses the target element first."""
+    automatically. Optional ``selector`` waits up to ``timeout`` seconds and
+    focuses the target element first."""
     tool = "kahin_mirage_key_press"
     key_value, error = _text_arg(key, tool=tool, field="key", maximum=128)
     if error:
@@ -2065,6 +2227,7 @@ async def mirage_key_press(
         return _json_error(tool, "selector must not be empty when provided", "invalid_argument", field="selector")
     if frame_err := _validate_frame_id(frame_id, tool):
         return frame_err
+    timeout_value = _bounded_float(timeout, minimum=0.0, maximum=_MAX_WAIT_TIMEOUT, default=10.0)
     if key_code is None:
         key_code_arg: int | None = None
     else:
@@ -2092,7 +2255,10 @@ async def mirage_key_press(
             return capture_error
         assert session_id is not None
         if selector_value:
-            _, focus_err = await _focus_element_once("kahin_mirage_key_press", selector_value, frame_id, session_id, clear=False)
+            wait_err = await _wait_selector_mounted(tool, selector_value, frame_id, session_id, timeout_value)
+            if wait_err:
+                return wait_err
+            _, focus_err = await _focus_element_once(tool, selector_value, frame_id, session_id, clear=False)
             if focus_err:
                 return focus_err
         down, up, key_err = await _dispatch_key_spec(tool, spec, session_id)
@@ -2118,11 +2284,12 @@ async def mirage_key_text_fast(
     clear: bool = False,
     selector: str | None = None,
     frame_id: str | None = None,
+    timeout: float = 10.0,
 ) -> str:
     """Internal fast path for ``kahin_mirage_key_text`` (``delay_ms=0``): type
     text one character at a time with full punctuation/Unicode resolution,
-    Clerk-proof refocus guards, and verified return state."""
-    tool = "kahin_mirage_key_text_fast"
+    focus/caret recovery, and verified return state."""
+    tool = "kahin_mirage_key_text"
     text_value, error = _text_arg(
         text, tool=tool, field="text", maximum=_MAX_KEY_TEXT_LENGTH,
     )
@@ -2140,6 +2307,7 @@ async def mirage_key_text_fast(
         return _json_error(tool, "clear must be a boolean", "invalid_argument", field="clear")
     if frame_err := _validate_frame_id(frame_id, tool):
         return frame_err
+    timeout_value = _bounded_float(timeout, minimum=0.0, maximum=_MAX_WAIT_TIMEOUT, default=10.0)
     async with _healer_ref.safe(
         tool, text_length=len(text_value or ""), clear=clear,
         selector=selector_value[:80] if selector_value else None, frame_id=frame_id,
@@ -2156,6 +2324,7 @@ async def mirage_key_text_fast(
             frame_id=frame_id,
             session_id=session_id,
             cadence=None,
+            timeout=timeout_value,
         )
         if type_err:
             return type_err

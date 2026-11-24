@@ -435,15 +435,16 @@ async def mirage_key_text(
     selector: str | None = None,
     frame_id: str | None = None,
     clear: bool = False,
+    timeout: float = 10.0,
 ) -> str:
     """Mirage: type text with a humanized per-character cadence. Each char
     is dispatched as real keydown/keyup pairs (with full punctuation/Unicode
-    resolution and Clerk-proof focus/caret recovery between keystrokes)
-    separated by jittered delays. ``delay_ms=0`` disables the cadence and
-    uses the fast path. Optional ``selector`` focuses and guards the target
-    element; otherwise the currently focused or last-clicked/focused element
-    is used. Returns ``{typed, cleared, value, valueLength, refocusCount,
-    retriedChars, cadence}``."""
+    resolution and focus/caret recovery between keystrokes) separated by
+    jittered delays. ``delay_ms=0`` disables the cadence and uses the fast
+    path. Optional ``selector`` waits up to ``timeout`` seconds for the
+    target element to mount, focuses it, and verifies the final value.
+    Returns ``{typed, cleared, value, valueLength, flowMode, frameworks,
+    cadence}``."""
     tool = "kahin_mirage_key_text"
     text_value, error = _text_arg(
         text, tool=tool, field="text", maximum=_MAX_KEY_TEXT_LENGTH,
@@ -464,6 +465,7 @@ async def mirage_key_text(
         return frame_err
     base = _bounded_float(delay_ms, minimum=0.0, maximum=500.0, default=45.0)
     jitter = _bounded_float(jitter_ms, minimum=0.0, maximum=200.0, default=25.0)
+    timeout_value = _bounded_float(timeout, minimum=0.0, maximum=_MAX_WAIT_TIMEOUT, default=10.0)
     normalized = text_value.replace("\r\n", "\n")
     async with _healer_ref.safe(
         tool, text=normalized[:80], delay_ms=base, jitter_ms=jitter, seed=seed,
@@ -471,7 +473,7 @@ async def mirage_key_text(
     ):
         if base == 0.0:
             return await mirage_key_text_fast(
-                normalized, clear=clear, selector=selector_value, frame_id=frame_id,
+                normalized, clear=clear, selector=selector_value, frame_id=frame_id, timeout=timeout_value,
             )
         session_id, capture_error = await _capture_page_session(tool)
         if capture_error:
@@ -486,6 +488,7 @@ async def mirage_key_text(
             frame_id=frame_id,
             session_id=session_id,
             cadence=cadence,
+            timeout=timeout_value,
         )
         if type_err:
             return type_err

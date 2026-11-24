@@ -909,10 +909,68 @@ def get_harness() -> OperatorHarness:
     return _harness
 
 
-_HOTSWAP_PROTECTED = frozenset({"kahin._state", "kahin._mcp", "kahin.oracle", "kahin.harness"})
+_HOTSWAP_PROTECTED = frozenset({"kahin._state", "kahin._mcp", "kahin._healer", "kahin.oracle", "kahin.harness"})
+_HOTSWAP_STATEFUL_TOOLS = frozenset({
+    "kahin.tools.screencast_server_mirage",
+    "kahin.tools.passkey_mirage",
+    "kahin.tools.vault_login_mirage",
+})
+_HOTSWAP_SHARED_CORE = frozenset({
+    "kahin.the_twins.mirage",
+    "kahin.the_twins.shadow",
+    "kahin.tools._common",
+    "kahin.residual_self.fate",
+    "kahin.humanize",
+    "kahin.locators",
+    "kahin.actionability",
+    "kahin.expect",
+    "kahin.tools.pilot_mirage",
+})
 _MODULE_MTIMES: dict[str, int] = {}
 _KAHIN_ROOT = str(Path(__file__).resolve().parent)
 _JUGGLER_TRACE_RE = re.compile(r"chrome://juggler/content/([^\s:'\"]+):(\d+)")
+
+
+def _migrate_engine_class(mod_name: str, mod: Any) -> None:
+    """Keep the live engine instance bound to the reloaded Mirage/Obscura class."""
+    cls_name = {"kahin.the_twins.mirage": "Mirage", "kahin.the_twins.shadow": "Obscura"}.get(mod_name)
+    if not cls_name:
+        return
+    new_cls = getattr(mod, cls_name, None)
+    if not isinstance(new_cls, type):
+        return
+    from kahin import _state as state  # noqa: PLC0415
+
+    eng = state._current_engine
+    if eng is not None and type(eng).__name__ == new_cls.__name__ and type(eng) is not new_cls:
+        eng.__class__ = new_cls
+
+
+def _expand_hotswap_targets(targets: list[str]) -> list[str]:
+    """Order reloads bottom-up and include dependent non-stateful tool modules."""
+    target_set = set(targets)
+    if any(t in _HOTSWAP_SHARED_CORE for t in target_set):
+        for name in list(sys.modules):
+            if (
+                name.startswith("kahin.tools.")
+                and name not in _HOTSWAP_PROTECTED
+                and name not in _HOTSWAP_STATEFUL_TOOLS
+                and name != "kahin.tools"
+            ):
+                target_set.add(name)
+
+    def _order_key(name: str) -> tuple[int, str]:
+        if not name.startswith("kahin.tools."):
+            return (0, name)
+        if name == "kahin.tools._common":
+            return (1, name)
+        if name == "kahin.tools.pilot_mirage":
+            return (2, name)
+        if name == "kahin.tools.dom_stream_mirage":
+            return (3, name)
+        return (4, name)
+
+    return sorted(target_set, key=_order_key)
 
 
 def _record_module_mtimes() -> None:
@@ -945,7 +1003,12 @@ def _changed_kahin_modules() -> list[str]:
     return sorted(changed, key=lambda n: (n.startswith("kahin.tools."), n))
 
 
-def _reload_one_module(mcp: Any, mod_name: str) -> tuple[bool, dict[str, Any] | None]:
+def _reload_one_module(
+    mcp: Any,
+    mod_name: str,
+    *,
+    preserve_fate: bool = True,
+) -> tuple[bool, dict[str, Any] | None]:
     mod = sys.modules.get(mod_name)
     if mod is None:
         return False, {"error": f"module {mod_name!r} is not loaded", "code": "module_not_loaded"}
@@ -956,6 +1019,8 @@ def _reload_one_module(mcp: Any, mod_name: str) -> tuple[bool, dict[str, Any] | 
         for tname, tobj in list(tools_map.items()):
             if getattr(getattr(tobj, "fn", None), "__module__", None) == mod_name:
                 snapshot[tname] = tools_map.pop(tname)
+    old_schema = getattr(mod, "_schema", None) if mod_name == "kahin.tools._common" else None
+    old_fate = getattr(mod, "_fate", None) if (mod_name == "kahin.tools._common" and preserve_fate) else None
     try:
         importlib.reload(mod)
     except Exception as exc:  # noqa: BLE001 - restore tools snapshot on bad edit
@@ -966,6 +1031,12 @@ def _reload_one_module(mcp: Any, mod_name: str) -> tuple[bool, dict[str, Any] | 
             "code": "hotswap_failed",
             "rawError": traceback.format_exc(),
         }
+    if mod_name == "kahin.tools._common":
+        if old_schema is not None:
+            mod._schema = old_schema
+        if old_fate is not None:
+            mod._fate = old_fate
+    _migrate_engine_class(mod_name, mod)
     path = getattr(mod, "__file__", None)
     if isinstance(path, str):
         try:
@@ -982,14 +1053,16 @@ def hotswap_modules(mcp: Any, target_module: str | None = None, *, auto: bool = 
     if target_module:
         if target_module in _HOTSWAP_PROTECTED:
             return {"reloaded": [], "error": f"{target_module} is protected", "code": "protected_module"}
-        targets = [target_module]
+        targets = _expand_hotswap_targets([target_module])
     else:
-        targets = _changed_kahin_modules()
+        changed = _changed_kahin_modules()
+        targets = _expand_hotswap_targets(changed) if changed else []
     if not targets:
         return {"reloaded": [], "auto": auto, "enginePreserved": True}
+    preserve_fate = "kahin.residual_self.fate" not in targets
     reloaded: list[str] = []
     for mod_name in targets:
-        ok, err_info = _reload_one_module(mcp, mod_name)
+        ok, err_info = _reload_one_module(mcp, mod_name, preserve_fate=preserve_fate)
         if not ok:
             return {"reloaded": reloaded, "auto": auto, **(err_info or {})}
         reloaded.append(mod_name)
@@ -1007,6 +1080,24 @@ def _read_source_line(path: str, lineno: int) -> str | None:
             return lines[lineno - 1].strip()
     except OSError:
         pass
+    return None
+
+
+def _find_code_line_in_file(path: str, code_marker: str) -> tuple[int, str, str | None] | None:
+    try:
+        lines = Path(path).read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return None
+    q_double, q_single = f'"{code_marker}"', f"'{code_marker}'"
+    for idx, text in enumerate(lines):
+        if q_double in text or q_single in text:
+            fn_name: str | None = None
+            for back in range(idx, -1, -1):
+                stripped = lines[back].lstrip()
+                if stripped.startswith(("async def ", "def ")):
+                    fn_name = stripped.split("(", 1)[0].split()[-1]
+                    break
+            return idx + 1, text.strip(), fn_name
     return None
 
 
@@ -1045,6 +1136,9 @@ def _extract_fix_point(tool: Any, raw_error: str, exc: BaseException | None) -> 
             src_file = inspect.getsourcefile(fn)
             src_lines, start_line = inspect.getsourcelines(fn)
             hit_line = start_line
+            hit_file = src_file
+            hit_func = getattr(fn, "__name__", None)
+            hit_source: str | None = None
             markers = []
             try:
                 parsed = json.loads(raw_error) if raw_error.lstrip().startswith("{") else None
@@ -1052,15 +1146,30 @@ def _extract_fix_point(tool: Any, raw_error: str, exc: BaseException | None) -> 
                     markers.append(str(parsed["code"]))
             except (TypeError, ValueError):
                 pass
+            matched_in_fn = False
             for offset, text in enumerate(src_lines):
                 if markers and any(m in text for m in markers):
                     hit_line = start_line + offset
+                    matched_in_fn = True
                     break
+            if not matched_in_fn and markers:
+                search_files = [src_file] if src_file else []
+                pilot_mirage_path = str(Path(_KAHIN_ROOT) / "tools" / "pilot_mirage.py")
+                if pilot_mirage_path not in search_files:
+                    search_files.append(pilot_mirage_path)
+                for candidate_file in search_files:
+                    found = _find_code_line_in_file(candidate_file, markers[0])
+                    if found is not None:
+                        hit_file = candidate_file
+                        hit_line, hit_source, found_fn = found
+                        if found_fn:
+                            hit_func = found_fn
+                        break
             info = {
-                "file": src_file,
+                "file": hit_file,
                 "line": hit_line,
-                "function": getattr(fn, "__name__", None),
-                "source": _read_source_line(src_file, hit_line) if src_file else None,
+                "function": hit_func,
+                "source": hit_source or (_read_source_line(hit_file, hit_line) if hit_file else None),
             }
             if j := _extract_juggler_fix_point(raw_error):
                 info["juggler"] = j

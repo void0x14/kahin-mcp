@@ -1183,6 +1183,8 @@ async def _navigation_wait(
     timeout: float,
     target_url: str,
     previous_url: str | None,
+    previous_time_origin: float | None = None,
+    initial_nav_seq: int = 0,
     frame_id: str | None,
     session_id: str | None,
     started_at: float,
@@ -1194,13 +1196,17 @@ async def _navigation_wait(
     expression = (
         "(() => { const rs = document.readyState; "
         "const resources = performance.getEntriesByType('resource').length; "
-        "return {readyState: rs, resources, url: location.href}; })()"
+        "return {readyState: rs, resources, url: location.href, timeOrigin: performance.timeOrigin}; })()"
     )
     engine = state._current_engine
     last_event_ts = 0.0
+    same_doc = bool(previous_url and _navigation_urls_match(previous_url, target_url))
+    hash_only = same_doc and (urlsplit(previous_url or "").fragment != urlsplit(target_url).fragment)
+    same_url_reload = same_doc and not hash_only
     while True:
         ready_state = ""
         current_url = ""
+        current_time_origin: float | None = None
         if isinstance(engine, Mirage):
             from kahin.tools.pilot_mirage import _safe_mirage_eval_result  # noqa: PLC0415
 
@@ -1221,9 +1227,13 @@ async def _navigation_wait(
             if isinstance(value, dict):
                 ready_state = str(value.get("readyState") or "")
                 current_url = str(value.get("url") or "")
+                raw_origin = value.get("timeOrigin")
+                if isinstance(raw_origin, (int, float)) and not isinstance(raw_origin, bool):
+                    current_time_origin = float(raw_origin)
 
         now = time.time()
         committed = False
+        same_doc_event = False
         history = list(state._current_event_log)
         for event in history:
             event_seq = event.get("seq")
@@ -1240,18 +1250,40 @@ async def _navigation_wait(
                     "timeout": timeout,
                     "readyState": ready_state,
                 }
-            if event_name in {"Page.navigationCommitted", "Page.sameDocumentNavigation"}:
+            if event_name == "Page.navigationCommitted":
                 committed = True
+            elif event_name == "Page.sameDocumentNavigation":
+                same_doc_event = True
 
-        url_ready = bool(
-            committed
-            or _navigation_urls_match(current_url, target_url)
-            or (
-                previous_url
-                and current_url
-                and not _navigation_urls_match(current_url, previous_url)
-            )
+        nav_seq_changed = bool(
+            isinstance(engine, Mirage)
+            and session_id
+            and frame_id
+            and engine.frame_nav_seq(session_id, frame_id) > initial_nav_seq
         )
+        time_origin_changed = bool(
+            previous_time_origin is not None
+            and current_time_origin is not None
+            and abs(current_time_origin - previous_time_origin) > 1e-3
+        )
+        if same_url_reload:
+            if wait_until == "commit":
+                url_ready = bool(committed or same_doc_event or nav_seq_changed or time_origin_changed)
+            elif previous_time_origin is not None:
+                url_ready = bool(same_doc_event or time_origin_changed)
+            else:
+                url_ready = bool(committed or nav_seq_changed)
+        else:
+            url_ready = bool(
+                committed
+                or same_doc_event
+                or _navigation_urls_match(current_url, target_url)
+                or (
+                    previous_url
+                    and current_url
+                    and not _navigation_urls_match(current_url, previous_url)
+                )
+            )
         if wait_until == "commit" and url_ready:
             return None
         if wait_until == "domcontentloaded" and url_ready and ready_state in {"interactive", "complete"}:
@@ -1333,10 +1365,36 @@ async def navigate(
         # or a second browser and is bounded so it cannot delay navigation.
         engine = state._current_engine
         previous_url: str | None = None
+        previous_time_origin: float | None = None
+        initial_nav_seq = 0
         if isinstance(engine, Mirage):
             info = engine._target_infos.get(engine._current_target or "") or {}
             if isinstance(info.get("url"), str):
                 previous_url = info["url"]
+            try:
+                cur_page = await asyncio.wait_for(engine.ensure_page(), timeout=1.0)
+                cur_sid = cur_page.get("sessionId") if isinstance(cur_page, dict) else None
+                cur_fid = cur_page.get("frameId") if isinstance(cur_page, dict) else None
+                if isinstance(cur_sid, str) and cur_sid:
+                    if isinstance(cur_fid, str) and cur_fid:
+                        initial_nav_seq = engine.frame_nav_seq(cur_sid, cur_fid)
+                    pre_eval = await asyncio.wait_for(
+                        engine.call(
+                            "Runtime.evaluate",
+                            {"expression": "({url: location.href, timeOrigin: performance.timeOrigin})", "returnByValue": True},
+                            session_id=cur_sid,
+                        ),
+                        timeout=1.0,
+                    )
+                    pre_val = ((pre_eval.get("result") or {}).get("value")) if isinstance(pre_eval, dict) else None
+                    if isinstance(pre_val, dict):
+                        if isinstance(pre_val.get("url"), str) and pre_val["url"]:
+                            previous_url = pre_val["url"]
+                        raw_to = pre_val.get("timeOrigin")
+                        if isinstance(raw_to, (int, float)) and not isinstance(raw_to, bool):
+                            previous_time_origin = float(raw_to)
+            except Exception:  # noqa: BLE001 - best-effort pre-navigation snapshot
+                pass
         if isinstance(engine, Mirage):
             if await _stop_mirage_page_loading(engine):
                 # Give the sidecar reader one scheduling turn after the
@@ -1369,6 +1427,8 @@ async def navigate(
                     if not target_recovered:
                         return navigation_result
                     previous_url = None
+                    previous_time_origin = None
+                    initial_nav_seq = 0
                 else:
                     await _stop_mirage_page_loading(engine)
                 await asyncio.sleep(0.05)
@@ -1400,6 +1460,8 @@ async def navigate(
             timeout=timeout_value,
             target_url=url_value,
             previous_url=previous_url,
+            previous_time_origin=previous_time_origin,
+            initial_nav_seq=initial_nav_seq,
             frame_id=frame_id,
             session_id=session_id,
             started_at=navigation_started_at,
@@ -1407,6 +1469,18 @@ async def navigate(
         )
         if wait_error:
             return orjson.dumps(wait_error, option=orjson.OPT_INDENT_2).decode()
+        if isinstance(engine, Mirage) and session_id and wait_until in ("load", "networkidle"):
+            from kahin.residual_self.fate import wait_for_dynamic_hydration  # noqa: PLC0415
+
+            rem = max(0.5, min(12.0, timeout_value - (time.time() - navigation_started_at)))
+            hyd = await wait_for_dynamic_hydration(engine, session_id, frame_id, timeout=rem)
+            if isinstance(hyd.get("url"), str) and hyd["url"]:
+                parsed_result["url"] = hyd["url"]
+            if hyd.get("title") is not None:
+                parsed_result["title"] = hyd["title"]
+            if hyd.get("frameworks"):
+                parsed_result["frameworks"] = hyd["frameworks"]
+                parsed_result["hydrated"] = bool(hyd.get("hydrated"))
         parsed_result["wait_until"] = wait_until
         parsed_result["timeout"] = timeout_value
         if target_recovered:

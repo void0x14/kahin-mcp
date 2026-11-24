@@ -280,11 +280,15 @@ _FRAMEWORK_DETECT_JS = r"""
   const addFw = (name, cond) => { if (cond && !fw.includes(name)) fw.push(name); };
   const rootEl = document.getElementById("__next") || document.getElementById("root") || document.getElementById("app");
   const rootWrapped = rootEl && (rootEl.wrappedJSObject || rootEl);
-  const rootKeys = rootWrapped ? Object.keys(rootWrapped) : [];
+  const bodyWrapped = document.body && (document.body.wrappedJSObject || document.body);
+  const rootKeys = [
+    ...(rootWrapped ? Object.keys(rootWrapped) : []),
+    ...(bodyWrapped && bodyWrapped !== rootWrapped ? Object.keys(bodyWrapped) : []),
+  ];
   addFw("react", Boolean(w.React || w.__REACT_DEVTOOLS_GLOBAL_HOOK__ || rootKeys.some(k => k.startsWith("__reactContainer") || k.startsWith("__reactFiber") || k.startsWith("__reactProps")) || document.querySelector("[data-reactroot]")));
-  addFw("nextjs", Boolean(w.__NEXT_DATA__ || document.getElementById("__next")));
-  addFw("clerk", Boolean(w.Clerk || document.querySelector("[class*='cl-'], [data-clerk-component]")));
-  addFw("vue", Boolean(w.Vue || w.__VUE__ || w.__VUE_DEVTOOLS_GLOBAL_HOOK__ || document.querySelector("[data-v-app]")));
+  addFw("nextjs", Boolean(w.__NEXT_DATA__ || w.__next_f || document.getElementById("__next") || document.querySelector("script[src*='/_next/']")));
+  addFw("clerk", Boolean(w.Clerk || document.querySelector("[class*='cl-'], [data-clerk-component], script[src*='clerk']")));
+  addFw("vue", Boolean(w.Vue || w.__VUE__ || w.__VUE_DEVTOOLS_GLOBAL_HOOK__ || rootKeys.some(k => k.startsWith("__vue")) || document.querySelector("[data-v-app]")));
   addFw("nuxt", Boolean(w.__NUXT__ || document.getElementById("__nuxt")));
   addFw("angular", Boolean(w.ng || w.getAllAngularRootElements || document.querySelector("[ng-version], [_nghost-], [_ngcontent-]")));
   addFw("svelte", Boolean(document.querySelector("[class*='svelte-']") || Object.keys(w).some(k => k.startsWith("__svelte"))));
@@ -568,6 +572,95 @@ async def _eval_js(engine: Any, session_id: str, frame_id: str | None, expressio
     return ((res.get("result") or {}).get("value")) if isinstance(res, dict) else None
 
 
+def _build_hydration_probe_js() -> str:
+    """Build <1ms JS returning framework + hydration telemetry for the current page."""
+    return (
+        "(() => {"
+        f"{_FRAMEWORK_DETECT_JS}"
+        "  const clerkScript = Boolean(document.querySelector(\"script[src*='clerk']\"));"
+        "  const clNodes = document.querySelectorAll(\"[class*='cl-']\").length;"
+        "  const clerkPending = Boolean((w.Clerk && w.Clerk.loaded === false) || (clerkScript && clNodes === 0));"
+        "  const busy = Boolean(document.querySelector(\"[aria-busy='true'], [role='progressbar'], [data-loading='true']\"));"
+        "  const resources = performance.getEntriesByType('resource').length;"
+        "  const domNodes = document.getElementsByTagName('*').length;"
+        "  let interactiveCount = 0;"
+        "  for (const el of document.querySelectorAll(\"input:not([type='hidden']), textarea, select, button, a[href], [role='button'], [role='textbox'], [contenteditable='true']\")) {"
+        "    const r = el.getBoundingClientRect();"
+        "    const cs = getComputedStyle(el);"
+        "    if (r.width > 0 && r.height > 0 && cs.display !== 'none' && cs.visibility !== 'hidden') interactiveCount++;"
+        "  }"
+        "  return {frameworks: fw, clerkPending, busy, resources, domNodes, interactiveCount, url: location.href, title: document.title};"
+        "})()"
+    )
+
+
+async def wait_for_dynamic_hydration(
+    engine: Any,
+    session_id: str,
+    frame_id: str | None,
+    *,
+    timeout: float = 12.0,
+) -> dict[str, Any]:
+    """Probe frameworks in <1ms; if dynamic, settle until hydration completes."""
+    import asyncio  # noqa: PLC0415
+
+    probe_js = _build_hydration_probe_js()
+    loop = asyncio.get_running_loop()
+    start = loop.time()
+    deadline = start + min(max(0.5, float(timeout)), 12.0)
+
+    try:
+        first = await _eval_js(engine, session_id, frame_id, probe_js)
+    except Exception:  # noqa: BLE001
+        first = None
+
+    if not isinstance(first, dict) or not first.get("frameworks"):
+        return {
+            "frameworks": [],
+            "hydrated": True,
+            "waitedMs": 0,
+            "url": first.get("url") if isinstance(first, dict) else None,
+            "title": first.get("title") if isinstance(first, dict) else None,
+        }
+
+    prev_sig = (first.get("resources"), first.get("domNodes"), first.get("interactiveCount"))
+    quiet_since = loop.time()
+    last = first
+    settled = False
+
+    while True:
+        ic = int(last.get("interactiveCount") or 0)
+        pending = bool(last.get("clerkPending") or last.get("busy"))
+        quiet_for = loop.time() - quiet_since
+        if not pending and ((ic > 0 and quiet_for >= 0.4) or (ic == 0 and quiet_for >= 1.5)):
+            settled = True
+            break
+        if loop.time() >= deadline:
+            break
+        await asyncio.sleep(0.2)
+        try:
+            cur = await _eval_js(engine, session_id, frame_id, probe_js)
+        except Exception:  # noqa: BLE001
+            quiet_since = loop.time()
+            continue
+        if not isinstance(cur, dict):
+            quiet_since = loop.time()
+            continue
+        last = cur
+        sig = (cur.get("resources"), cur.get("domNodes"), cur.get("interactiveCount"))
+        if sig != prev_sig or cur.get("clerkPending") or cur.get("busy"):
+            prev_sig = sig
+            quiet_since = loop.time()
+
+    return {
+        "frameworks": list(last.get("frameworks") or first.get("frameworks") or []),
+        "hydrated": settled,
+        "waitedMs": int((loop.time() - start) * 1000),
+        "url": last.get("url"),
+        "title": last.get("title"),
+    }
+
+
 async def learn_site_full(
     engine: Any,
     session_id: str,
@@ -645,8 +738,20 @@ async def resolve_dynamic_flow(
     path = str(probe.get("path") or "/")
     flow_key = f"{action_kind}:{selector or 'active'}"
     flow_sig = str(probe.get("flowSig") or "")
+    if not probe.get("found") or flow_sig == "missing":
+        return {
+            "mode": "missing",
+            "frameworks": frameworks,
+            "origin": origin,
+            "path": path,
+            "flowKey": flow_key,
+            "flow": None,
+            "probe": probe,
+        }
     site = fate.get_site(origin, path)
-    stored = fate.get_flow(origin, path, flow_key)
+    if site is not None and int(((site.get("astSummary") or {}).get("interactiveCount")) or 0) == 0:
+        site = None
+    stored = fate.get_flow(origin, path, flow_key) if site is not None else None
 
     if stored is not None and not flow_changed(stored, flow_sig):
         return {

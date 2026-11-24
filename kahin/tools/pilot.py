@@ -1472,7 +1472,7 @@ async def navigate(
         if isinstance(engine, Mirage) and session_id and wait_until in ("load", "networkidle"):
             from kahin.residual_self.fate import wait_for_dynamic_hydration  # noqa: PLC0415
 
-            rem = max(0.5, min(12.0, timeout_value - (time.time() - navigation_started_at)))
+            rem = max(0.5, min(10.0, timeout_value - (time.time() - navigation_started_at)))
             hyd = await wait_for_dynamic_hydration(engine, session_id, frame_id, timeout=rem)
             if isinstance(hyd.get("url"), str) and hyd["url"]:
                 parsed_result["url"] = hyd["url"]

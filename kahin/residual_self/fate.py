@@ -577,18 +577,17 @@ def _build_hydration_probe_js() -> str:
     return (
         "(() => {"
         f"{_FRAMEWORK_DETECT_JS}"
-        "  const clerkScript = Boolean(document.querySelector(\"script[src*='clerk']\"));"
-        "  const clNodes = document.querySelectorAll(\"[class*='cl-']\").length;"
-        "  const clerkPending = Boolean((w.Clerk && w.Clerk.loaded === false) || (clerkScript && clNodes === 0));"
-        "  const busy = Boolean(document.querySelector(\"[aria-busy='true'], [role='progressbar'], [data-loading='true']\"));"
-        "  const resources = performance.getEntriesByType('resource').length;"
-        "  const domNodes = document.getElementsByTagName('*').length;"
         "  let interactiveCount = 0;"
         "  for (const el of document.querySelectorAll(\"input:not([type='hidden']), textarea, select, button, a[href], [role='button'], [role='textbox'], [contenteditable='true']\")) {"
         "    const r = el.getBoundingClientRect();"
         "    const cs = getComputedStyle(el);"
         "    if (r.width > 0 && r.height > 0 && cs.display !== 'none' && cs.visibility !== 'hidden') interactiveCount++;"
         "  }"
+        "  const clerkScript = Boolean(document.querySelector(\"script[src*='clerk']\"));"
+        "  const clerkPending = Boolean((w.Clerk && w.Clerk.loaded === false) || (clerkScript && !w.Clerk && interactiveCount === 0));"
+        "  const busy = Boolean(document.querySelector(\"[aria-busy='true'], [role='progressbar'], [data-loading='true']\"));"
+        "  const resources = performance.getEntriesByType('resource').length;"
+        "  const domNodes = document.getElementsByTagName('*').length;"
         "  return {frameworks: fw, clerkPending, busy, resources, domNodes, interactiveCount, url: location.href, title: document.title};"
         "})()"
     )
@@ -599,15 +598,14 @@ async def wait_for_dynamic_hydration(
     session_id: str,
     frame_id: str | None,
     *,
-    timeout: float = 12.0,
+    timeout: float = 10.0,
 ) -> dict[str, Any]:
-    """Probe frameworks in <1ms; if dynamic, settle until hydration completes."""
+    """Probe frameworks in <1ms; exit immediately if hydrated, else settle."""
     import asyncio  # noqa: PLC0415
 
     probe_js = _build_hydration_probe_js()
     loop = asyncio.get_running_loop()
     start = loop.time()
-    deadline = start + min(max(0.5, float(timeout)), 12.0)
 
     try:
         first = await _eval_js(engine, session_id, frame_id, probe_js)
@@ -623,7 +621,20 @@ async def wait_for_dynamic_hydration(
             "title": first.get("title") if isinstance(first, dict) else None,
         }
 
-    prev_sig = (first.get("resources"), first.get("domNodes"), first.get("interactiveCount"))
+    first_ic = int(first.get("interactiveCount") or 0)
+    if first_ic > 0 and not first.get("clerkPending") and not first.get("busy"):
+        return {
+            "frameworks": list(first.get("frameworks") or []),
+            "hydrated": True,
+            "waitedMs": 0,
+            "url": first.get("url"),
+            "title": first.get("title"),
+        }
+
+    was_empty = first_ic == 0
+    cap = 10.0 if was_empty else 4.0
+    deadline = start + min(max(0.5, float(timeout)), cap)
+    prev_sig = (first.get("resources"), first.get("domNodes"))
     quiet_since = loop.time()
     last = first
     settled = False
@@ -631,13 +642,23 @@ async def wait_for_dynamic_hydration(
     while True:
         ic = int(last.get("interactiveCount") or 0)
         pending = bool(last.get("clerkPending") or last.get("busy"))
-        quiet_for = loop.time() - quiet_since
-        if not pending and ((ic > 0 and quiet_for >= 0.4) or (ic == 0 and quiet_for >= 1.5)):
+        if ic > 0 and not pending:
+            if was_empty:
+                await asyncio.sleep(0.15)
+                try:
+                    fresh = await _eval_js(engine, session_id, frame_id, probe_js)
+                    if isinstance(fresh, dict):
+                        last = fresh
+                except Exception:  # noqa: BLE001
+                    pass
+            settled = True
+            break
+        if ic == 0 and not pending and (loop.time() - quiet_since) >= 0.8:
             settled = True
             break
         if loop.time() >= deadline:
             break
-        await asyncio.sleep(0.2)
+        await asyncio.sleep(0.15)
         try:
             cur = await _eval_js(engine, session_id, frame_id, probe_js)
         except Exception:  # noqa: BLE001
@@ -647,7 +668,7 @@ async def wait_for_dynamic_hydration(
             quiet_since = loop.time()
             continue
         last = cur
-        sig = (cur.get("resources"), cur.get("domNodes"), cur.get("interactiveCount"))
+        sig = (cur.get("resources"), cur.get("domNodes"))
         if sig != prev_sig or cur.get("clerkPending") or cur.get("busy"):
             prev_sig = sig
             quiet_since = loop.time()

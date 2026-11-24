@@ -308,6 +308,12 @@ _FRAMEWORK_DETECT_JS = r"""
   addFw("turbo", Boolean(w.Turbo || document.querySelector("turbo-frame")));
   addFw("stimulus", Boolean(w.Stimulus || document.querySelector("[data-controller]")));
   addFw("preact", Boolean(w.__PREACT_DEVTOOLS__));
+  addFw("inferno", Boolean(w.Inferno || document.querySelector("[data-inferno]")));
+  addFw("mithril", Boolean(w.m && typeof w.m.mount === "function" && typeof w.m.redraw === "function"));
+  addFw("backbone", Boolean(w.Backbone && w.Backbone.View));
+  addFw("knockout", Boolean(w.ko && typeof w.ko.applyBindings === "function"));
+  addFw("dojo", Boolean(w.dojo || w.dijit));
+  addFw("marko", Boolean(w.$components || document.querySelector("[data-marko], [data-marko-key]")));
   addFw("blazor", Boolean(w.Blazor));
   addFw("flutter-web", Boolean(w._flutter || document.querySelector("flutter-view, flt-glass-pane")));
   addFw("auth0", Boolean(w.Auth0Lock || document.querySelector("[data-auth0], .auth0-lock-widget")));
@@ -392,6 +398,8 @@ def export_full_ast_js() -> str:
     return (
         "(() => {"
         "  const interactive = [];"
+        "  const forms = [];"
+        "  const iframes = [];"
         "  const stack = [document.documentElement || document.body];"
         "  let totalNodes = 0;"
         "  let shadowRoots = 0;"
@@ -401,14 +409,27 @@ def export_full_ast_js() -> str:
         "    totalNodes++;"
         "    const tag = node.tagName.toLowerCase();"
         "    const role = node.getAttribute('role') || '';"
+        "    if (tag === 'form' && forms.length < 20) {"
+        "      const fields = Array.from(node.querySelectorAll('input,textarea,select')).slice(0, 20).map(f => f.getAttribute('name') || f.id || f.tagName.toLowerCase());"
+        "      forms.push({id: node.id || '', action: node.getAttribute('action') || '', fields});"
+        "    }"
+        "    if (tag === 'iframe' && iframes.length < 20) {"
+        "      iframes.push({src: (node.getAttribute('src') || '').slice(0, 200), name: node.getAttribute('name') || '', id: node.id || ''});"
+        "    }"
         "    const isInteractive = ['input','textarea','select','button','a'].includes(tag) || node.isContentEditable || ['button','textbox','combobox','link','checkbox','radio'].includes(role);"
         "    if (isInteractive && interactive.length < 150) {"
         "      const w = node.wrappedJSObject || node;"
         "      const fwKeys = Object.keys(w).filter(k => k.startsWith('__react') || k.startsWith('__vue') || k.startsWith('__svelte'));"
         "      const r = node.getBoundingClientRect();"
+        "      const rootNode = node.getRootNode ? node.getRootNode() : document;"
         "      interactive.push({"
         "        tag, type: node.getAttribute('type') || '', name: node.getAttribute('name') || '',"
         "        id: node.id || '', role, ariaLabel: node.getAttribute('aria-label') || '',"
+        "        placeholder: node.getAttribute('placeholder') || '',"
+        "        testId: node.getAttribute('data-testid') || '',"
+        "        href: tag === 'a' ? (node.getAttribute('href') || '').slice(0, 160) : '',"
+        "        parentTag: node.parentElement ? node.parentElement.tagName.toLowerCase() : '',"
+        "        inShadow: Boolean(rootNode && rootNode.host),"
         "        visible: r.width > 0 && r.height > 0, fwBound: fwKeys.length > 0"
         "      });"
         "    }"
@@ -417,7 +438,7 @@ def export_full_ast_js() -> str:
         "    const ch = node.children;"
         "    for (let i = ch.length - 1; i >= 0; i--) stack.push(ch[i]);"
         "  }"
-        "  return {totalNodes, shadowRoots, interactiveCount: interactive.length, interactive};"
+        "  return {totalNodes, shadowRoots, formsCount: forms.length, forms, iframesCount: iframes.length, iframes, interactiveCount: interactive.length, interactive};"
         "})()"
     )
 
@@ -593,6 +614,20 @@ def _build_hydration_probe_js() -> str:
     )
 
 
+async def _probe_hydration_once(
+    engine: Any,
+    session_id: str,
+    frame_id: str | None,
+    probe_js: str,
+) -> dict[str, Any] | None:
+    """Run one safe <1ms hydration probe."""
+    try:
+        res = await _eval_js(engine, session_id, frame_id, probe_js)
+        return res if isinstance(res, dict) else None
+    except Exception:  # noqa: BLE001
+        return None
+
+
 async def wait_for_dynamic_hydration(
     engine: Any,
     session_id: str,
@@ -606,13 +641,9 @@ async def wait_for_dynamic_hydration(
     probe_js = _build_hydration_probe_js()
     loop = asyncio.get_running_loop()
     start = loop.time()
+    first = await _probe_hydration_once(engine, session_id, frame_id, probe_js)
 
-    try:
-        first = await _eval_js(engine, session_id, frame_id, probe_js)
-    except Exception:  # noqa: BLE001
-        first = None
-
-    if not isinstance(first, dict) or not first.get("frameworks"):
+    if not first or not first.get("frameworks"):
         return {
             "frameworks": [],
             "hydrated": True,
@@ -632,8 +663,7 @@ async def wait_for_dynamic_hydration(
         }
 
     was_empty = first_ic == 0
-    cap = 10.0 if was_empty else 4.0
-    deadline = start + min(max(0.5, float(timeout)), cap)
+    deadline = start + min(max(0.5, float(timeout)), 10.0 if was_empty else 4.0)
     prev_sig = (first.get("resources"), first.get("domNodes"))
     quiet_since = loop.time()
     last = first
@@ -645,12 +675,9 @@ async def wait_for_dynamic_hydration(
         if ic > 0 and not pending:
             if was_empty:
                 await asyncio.sleep(0.15)
-                try:
-                    fresh = await _eval_js(engine, session_id, frame_id, probe_js)
-                    if isinstance(fresh, dict):
-                        last = fresh
-                except Exception:  # noqa: BLE001
-                    pass
+                fresh = await _probe_hydration_once(engine, session_id, frame_id, probe_js)
+                if fresh:
+                    last = fresh
             settled = True
             break
         if ic == 0 and not pending and (loop.time() - quiet_since) >= 0.8:
@@ -659,12 +686,8 @@ async def wait_for_dynamic_hydration(
         if loop.time() >= deadline:
             break
         await asyncio.sleep(0.15)
-        try:
-            cur = await _eval_js(engine, session_id, frame_id, probe_js)
-        except Exception:  # noqa: BLE001
-            quiet_since = loop.time()
-            continue
-        if not isinstance(cur, dict):
+        cur = await _probe_hydration_once(engine, session_id, frame_id, probe_js)
+        if not cur:
             quiet_since = loop.time()
             continue
         last = cur
@@ -737,6 +760,33 @@ async def learn_flow_delta(
     return fate.update_flow(origin, path, flow_key, flow_entry)
 
 
+def _lookup_or_replay_flow(
+    fate: FateDB,
+    origin: str,
+    path: str,
+    flow_key: str,
+    flow_sig: str,
+    frameworks: list[str],
+    probe: dict[str, Any],
+) -> tuple[dict[str, Any] | None, dict[str, Any] | None, dict[str, Any] | None]:
+    """Return ``(site, stored, replay_result)`` from persistent FateDB."""
+    site = fate.get_site(origin, path)
+    if site is not None and int(((site.get("astSummary") or {}).get("interactiveCount")) or 0) == 0:
+        site = None
+    stored = fate.get_flow(origin, path, flow_key) if site is not None else None
+    if stored is not None and not flow_changed(stored, flow_sig):
+        return site, stored, {
+            "mode": "replay",
+            "frameworks": frameworks,
+            "origin": origin,
+            "path": path,
+            "flowKey": flow_key,
+            "flow": stored,
+            "probe": probe,
+        }
+    return site, stored, None
+
+
 async def resolve_dynamic_flow(
     engine: Any,
     session_id: str,
@@ -747,7 +797,7 @@ async def resolve_dynamic_flow(
     action_kind: str,
     fate: FateDB,
 ) -> dict[str, Any]:
-    """Autonomous 1ms static probe -> dynamic AST/AX learn -> 1:1 replay / delta."""
+    """Autonomous <1ms static probe -> dynamic AST/AX learn -> 1:1 replay / delta."""
     probe = await _eval_js(engine, session_id, frame_id, build_inspect_flow_js(selector_expr))
     if not isinstance(probe, dict):
         return {"mode": "static", "frameworks": [], "probe": {}}
@@ -760,86 +810,26 @@ async def resolve_dynamic_flow(
     flow_key = f"{action_kind}:{selector or 'active'}"
     flow_sig = str(probe.get("flowSig") or "")
     if not probe.get("found") or flow_sig == "missing":
-        return {
-            "mode": "missing",
-            "frameworks": frameworks,
-            "origin": origin,
-            "path": path,
-            "flowKey": flow_key,
-            "flow": None,
-            "probe": probe,
-        }
-    site = fate.get_site(origin, path)
-    if site is not None and int(((site.get("astSummary") or {}).get("interactiveCount")) or 0) == 0:
-        site = None
-    stored = fate.get_flow(origin, path, flow_key) if site is not None else None
+        return {"mode": "missing", "frameworks": frameworks, "origin": origin, "path": path, "flowKey": flow_key, "flow": None, "probe": probe}
 
-    if stored is not None and not flow_changed(stored, flow_sig):
-        return {
-            "mode": "replay",
-            "frameworks": frameworks,
-            "origin": origin,
-            "path": path,
-            "flowKey": flow_key,
-            "flow": stored,
-            "probe": probe,
-        }
-    if site is not None and stored is not None and flow_changed(stored, flow_sig):
+    site, stored, replay = _lookup_or_replay_flow(fate, origin, path, flow_key, flow_sig, frameworks, probe)
+    if replay is not None:
+        return replay
+    if site is not None:
+        mode = "delta" if (stored is not None and flow_changed(stored, flow_sig)) else "learned_delta"
         updated = await learn_flow_delta(
             engine, session_id, frame_id,
             origin=origin, path=path, flow_key=flow_key,
             selector_expr=selector_expr, probe=probe, action_kind=action_kind, fate=fate,
         )
-        return {
-            "mode": "delta",
-            "frameworks": frameworks,
-            "origin": origin,
-            "path": path,
-            "flowKey": flow_key,
-            "flow": updated,
-            "probe": probe,
-        }
-    if _static_probe_ok(probe, action_kind) and site is not None:
-        updated = await learn_flow_delta(
-            engine, session_id, frame_id,
-            origin=origin, path=path, flow_key=flow_key,
-            selector_expr=selector_expr, probe=probe, action_kind=action_kind, fate=fate,
-        )
-        return {
-            "mode": "learned_delta",
-            "frameworks": frameworks,
-            "origin": origin,
-            "path": path,
-            "flowKey": flow_key,
-            "flow": updated,
-            "probe": probe,
-        }
-    if site is None:
-        entry = await learn_site_full(
-            engine, session_id, frame_id,
-            origin=origin, path=path, frameworks=frameworks, flow_key=flow_key,
-            probe=probe, action_kind=action_kind, fate=fate,
-        )
-        return {
-            "mode": "learned_full",
-            "frameworks": frameworks,
-            "origin": origin,
-            "path": path,
-            "flowKey": flow_key,
-            "flow": entry,
-            "probe": probe,
-        }
-    entry = await learn_flow_delta(
+        return {"mode": mode, "frameworks": frameworks, "origin": origin, "path": path, "flowKey": flow_key, "flow": updated, "probe": probe}
+
+    if _static_probe_ok(probe, action_kind):
+        return {"mode": "static_ok", "frameworks": frameworks, "origin": origin, "path": path, "flowKey": flow_key, "flow": None, "probe": probe}
+
+    entry = await learn_site_full(
         engine, session_id, frame_id,
-        origin=origin, path=path, flow_key=flow_key,
-        selector_expr=selector_expr, probe=probe, action_kind=action_kind, fate=fate,
+        origin=origin, path=path, frameworks=frameworks, flow_key=flow_key,
+        probe=probe, action_kind=action_kind, fate=fate,
     )
-    return {
-        "mode": "learned_delta",
-        "frameworks": frameworks,
-        "origin": origin,
-        "path": path,
-        "flowKey": flow_key,
-        "flow": entry,
-        "probe": probe,
-    }
+    return {"mode": "learned_full", "frameworks": frameworks, "origin": origin, "path": path, "flowKey": flow_key, "flow": entry, "probe": probe}

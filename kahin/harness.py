@@ -144,9 +144,52 @@ def _schema_types(prop_schema: Any) -> set[str]:
     return types
 
 
+_KEY_ALIASES: dict[str, tuple[str, ...]] = {
+    "selector": ("css", "locator", "target_selector"),
+    "key": ("keys",),
+    "text": ("content",),
+    "expression": ("script", "js"),
+}
+_WAIT_UNTIL_ALIASES: dict[str, str] = {
+    "network_idle": "networkidle",
+    "idle": "networkidle",
+    "dom": "domcontentloaded",
+    "dcl": "domcontentloaded",
+    "dom_content_loaded": "domcontentloaded",
+    "loaded": "load",
+    "complete": "load",
+}
+_EXPECT_STATE_ALIASES: dict[str, str] = {
+    "shown": "visible",
+    "displayed": "visible",
+    "clickable": "enabled",
+    "interactive": "enabled",
+}
+
+
+def _resolve_arg_key(
+    raw_k: str,
+    allowed_set: set[str],
+    norm_to_canonical: dict[str, str],
+    arguments: dict[str, Any],
+) -> tuple[str, bool]:
+    """Resolve camelCase, hyphenated, or explicit semantic alias keys."""
+    if raw_k in allowed_set:
+        return raw_k, False
+    cand = norm_to_canonical.get(_normalize_arg_name(raw_k))
+    if cand is not None and cand not in arguments:
+        return cand, False
+    low = _normalize_arg_name(raw_k)
+    for canonical, aliases in _KEY_ALIASES.items():
+        if canonical in allowed_set and canonical not in arguments and low in aliases:
+            return canonical, False
+    if low == "timeout_ms" and "timeout" in allowed_set and "timeout" not in arguments:
+        return "timeout", True
+    return raw_k, False
+
+
 def _normalize_tool_arguments(tool: Any, arguments: Any) -> Any:
-    """Auto-translate unambiguous camelCase/hyphenated keys, strip None on
-    non-nullable optional fields, and gently coerce scalar types."""
+    """Auto-translate unambiguous camelCase/hyphenated keys and explicit aliases."""
     if not isinstance(arguments, dict):
         return arguments
     params_schema = getattr(tool, "parameters", None)
@@ -163,26 +206,21 @@ def _normalize_tool_arguments(tool: Any, arguments: Any) -> Any:
 
     translated: dict[str, Any] = {}
     for raw_k, val in arguments.items():
-        k_str = str(raw_k)
-        if k_str in allowed_set:
-            target_k = k_str
-        else:
-            norm = _normalize_arg_name(k_str)
-            cand = norm_to_canonical.get(norm)
-            if cand is not None and cand not in arguments:
-                target_k = cand
-            else:
-                target_k = k_str
-
+        target_k, is_ms_timeout = _resolve_arg_key(str(raw_k), allowed_set, norm_to_canonical, arguments)
+        if is_ms_timeout and isinstance(val, (int, float)) and not isinstance(val, bool):
+            val = float(val) / 1000.0
         prop_schema = props.get(target_k)
         expected = _schema_types(prop_schema)
         if val is None and "null" not in expected and target_k in allowed_set:
-            # Omit None on non-nullable optional fields so Python defaults apply.
             continue
         if target_k == "button" and isinstance(val, str) and "integer" in expected:
             mapped_btn = {"left": 0, "middle": 1, "right": 2}.get(val.strip().lower())
             if mapped_btn is not None:
                 val = mapped_btn
+        elif target_k == "wait_until" and isinstance(val, str):
+            val = _WAIT_UNTIL_ALIASES.get(val.strip().lower(), val)
+        elif target_k == "state" and getattr(tool, "name", "") == "kahin_mirage_expect" and isinstance(val, str):
+            val = _EXPECT_STATE_ALIASES.get(val.strip().lower(), val)
         elif "string" in expected and isinstance(val, (int, float)) and not isinstance(val, bool):
             val = str(val)
         elif "integer" in expected and "string" not in expected:
@@ -207,6 +245,13 @@ def _normalize_tool_arguments(tool: Any, arguments: Any) -> Any:
             elif low in ("false", "0", "no"):
                 val = False
         translated[target_k] = val
+    if (
+        getattr(tool, "name", "") == "kahin_mirage_key_press"
+        and "key" not in translated
+        and isinstance(translated.get("code"), str)
+        and translated["code"].strip()
+    ):
+        translated["key"] = translated["code"].strip()
     return translated
 
 
@@ -1115,67 +1160,88 @@ def _extract_juggler_fix_point(raw_error: str) -> dict[str, Any] | None:
     }
 
 
-def _extract_fix_point(tool: Any, raw_error: str, exc: BaseException | None) -> dict[str, Any] | None:
-    """Locate the exact source file, line, and function for an unhealthy call."""
-    if exc is not None:
-        frames = traceback.extract_tb(exc.__traceback__)
-        for frame in reversed(frames):
-            if frame.filename.startswith(_KAHIN_ROOT):
-                info: dict[str, Any] = {
-                    "file": frame.filename,
-                    "line": frame.lineno,
-                    "function": frame.name,
-                    "source": frame.line or _read_source_line(frame.filename, frame.lineno),
-                }
-                if j := _extract_juggler_fix_point(raw_error):
-                    info["juggler"] = j
-                return info
-    fn = getattr(tool, "fn", None)
-    if fn is not None:
-        try:
-            src_file = inspect.getsourcefile(fn)
-            src_lines, start_line = inspect.getsourcelines(fn)
-            hit_line = start_line
-            hit_file = src_file
-            hit_func = getattr(fn, "__name__", None)
-            hit_source: str | None = None
-            markers = []
-            try:
-                parsed = json.loads(raw_error) if raw_error.lstrip().startswith("{") else None
-                if isinstance(parsed, dict) and parsed.get("code"):
-                    markers.append(str(parsed["code"]))
-            except (TypeError, ValueError):
-                pass
-            matched_in_fn = False
-            for offset, text in enumerate(src_lines):
-                if markers and any(m in text for m in markers):
-                    hit_line = start_line + offset
-                    matched_in_fn = True
-                    break
-            if not matched_in_fn and markers:
-                search_files = [src_file] if src_file else []
-                pilot_mirage_path = str(Path(_KAHIN_ROOT) / "tools" / "pilot_mirage.py")
-                if pilot_mirage_path not in search_files:
-                    search_files.append(pilot_mirage_path)
-                for candidate_file in search_files:
-                    found = _find_code_line_in_file(candidate_file, markers[0])
-                    if found is not None:
-                        hit_file = candidate_file
-                        hit_line, hit_source, found_fn = found
-                        if found_fn:
-                            hit_func = found_fn
-                        break
-            info = {
-                "file": hit_file,
-                "line": hit_line,
-                "function": hit_func,
-                "source": hit_source or (_read_source_line(hit_file, hit_line) if hit_file else None),
+_FIX_POINT_MODULES: tuple[str, ...] = (
+    "tools/pilot_mirage.py",
+    "tools/pilot.py",
+    "tools/reliability_mirage.py",
+    "tools/agent_mirage.py",
+    "tools/stealth_mirage.py",
+    "residual_self/fate.py",
+    "actionability.py",
+    "locators.py",
+    "tools/_common.py",
+    "the_twins/mirage.py",
+)
+
+
+def _fix_point_from_traceback(raw_error: str, exc: BaseException) -> dict[str, Any] | None:
+    frames = traceback.extract_tb(exc.__traceback__)
+    for frame in reversed(frames):
+        if frame.filename.startswith(_KAHIN_ROOT):
+            info: dict[str, Any] = {
+                "file": frame.filename,
+                "line": frame.lineno,
+                "function": frame.name,
+                "source": frame.line or _read_source_line(frame.filename, frame.lineno),
             }
             if j := _extract_juggler_fix_point(raw_error):
                 info["juggler"] = j
             return info
-        except (OSError, TypeError):
-            pass
+    return None
+
+
+def _fix_point_from_tool_fn(fn: Any, raw_error: str) -> dict[str, Any] | None:
+    try:
+        src_file = inspect.getsourcefile(fn)
+        src_lines, start_line = inspect.getsourcelines(fn)
+    except (OSError, TypeError):
+        return None
+    hit_line, hit_file, hit_func, hit_source = start_line, src_file, getattr(fn, "__name__", None), None
+    markers: list[str] = []
+    try:
+        parsed = json.loads(raw_error) if raw_error.lstrip().startswith("{") else None
+        if isinstance(parsed, dict) and parsed.get("code"):
+            markers.append(str(parsed["code"]))
+    except (TypeError, ValueError):
+        pass
+    matched_in_fn = False
+    for offset, text in enumerate(src_lines):
+        if markers and any(m in text for m in markers):
+            hit_line, matched_in_fn = start_line + offset, True
+            break
+    if not matched_in_fn and markers:
+        search_files = [src_file] if src_file else []
+        for rel in _FIX_POINT_MODULES:
+            cand = str(Path(_KAHIN_ROOT) / rel)
+            if cand not in search_files:
+                search_files.append(cand)
+        for candidate_file in search_files:
+            found = _find_code_line_in_file(candidate_file, markers[0])
+            if found is not None:
+                hit_file, hit_line, hit_source = candidate_file, found[0], found[1]
+                if found[2]:
+                    hit_func = found[2]
+                break
+    info: dict[str, Any] = {
+        "file": hit_file,
+        "line": hit_line,
+        "function": hit_func,
+        "source": hit_source or (_read_source_line(hit_file, hit_line) if hit_file else None),
+    }
+    if j := _extract_juggler_fix_point(raw_error):
+        info["juggler"] = j
+    return info
+
+
+def _extract_fix_point(tool: Any, raw_error: str, exc: BaseException | None) -> dict[str, Any] | None:
+    """Locate the exact source file, line, and function for an unhealthy call."""
+    if exc is not None:
+        if info := _fix_point_from_traceback(raw_error, exc):
+            return info
+    fn = getattr(tool, "fn", None)
+    if fn is not None:
+        if info := _fix_point_from_tool_fn(fn, raw_error):
+            return info
     return _extract_juggler_fix_point(raw_error)
 
 

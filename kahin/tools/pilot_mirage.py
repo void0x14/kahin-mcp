@@ -501,15 +501,13 @@ async def _ensure_focus_caret_end(
         await _safe_mirage_eval_result(tool, expr, frame_id, session_id=session_id)
 
 
-async def _focus_element_once(
+async def _focus_and_click_if_needed(
     tool: str,
     selector: str,
     frame_id: str | None,
     session_id: str,
-    *,
-    clear: bool = False,
 ) -> tuple[dict[str, Any], str | None]:
-    """Focus ``selector`` (clicking if needed) BEFORE selecting/clearing or moving caret."""
+    """Focus ``selector`` and dispatch one click only if DOM/doc focus is missing."""
     focus_expr = (
         "(() => {"
         f"  {_DEEP_ACTIVE_ELEMENT_JS}"
@@ -533,9 +531,7 @@ async def _focus_element_once(
     if isinstance(res, str):
         return {}, res
     if res.get("exceptionDetails"):
-        return {}, _json_error(
-            tool, "JavaScript evaluation failed", "javascript_error", exception=res["exceptionDetails"],
-        )
+        return {}, _json_error(tool, "JavaScript evaluation failed", "javascript_error", exception=res["exceptionDetails"])
     prep, has_val = _evaluate_value(res)
     if not has_val or not isinstance(prep, dict):
         return {}, _json_error(tool, "Browser returned an invalid focus result", "invalid_dom_result")
@@ -544,37 +540,58 @@ async def _focus_element_once(
     if not prep.get("ready") or not prep.get("hasDocFocus"):
         pt = await _element_point(selector, frame_id, session_id=session_id, tool=tool)
         if isinstance(pt, tuple):
-            px, py = pt
-            await _dispatch_mouse("mousedown", px, py, button=0, buttons=1, session_id=session_id)
-            await _dispatch_mouse("mouseup", px, py, button=0, buttons=0, session_id=session_id)
+            await _dispatch_mouse("mousedown", pt[0], pt[1], button=0, buttons=1, session_id=session_id)
+            await _dispatch_mouse("mouseup", pt[0], pt[1], button=0, buttons=0, session_id=session_id)
             await asyncio.sleep(0.02)
+    return prep, None
 
+
+async def _apply_clear_or_caret(
+    tool: str,
+    selector: str,
+    frame_id: str | None,
+    session_id: str,
+    clear: bool,
+) -> tuple[bool, str | None]:
+    """Select-and-clear existing content or move caret to the end."""
     caret_res = await _safe_mirage_eval_result(
         tool, _apply_caret_or_select_js(selector, clear), frame_id, session_id=session_id,
     )
     if isinstance(caret_res, str):
-        return prep, caret_res
+        return False, caret_res
     caret_val, has_caret = _evaluate_value(caret_res)
     needs_clear = bool(has_caret and isinstance(caret_val, dict) and caret_val.get("needsClear"))
     needs_end = bool(has_caret and isinstance(caret_val, dict) and caret_val.get("needsEndKey"))
-    prep["needsClear"] = needs_clear
     if needs_clear:
         err = await _dispatch_named_key(tool, "Backspace", session_id)
         if err:
-            return prep, err
+            return True, err
         _, cur_len, _, _ = await _read_control_value(tool, selector, frame_id, session_id)
         if cur_len and cur_len > 0:
-            err = await _dispatch_named_key(tool, "Control+a", session_id)
-            if err:
-                return prep, err
-            err = await _dispatch_named_key(tool, "Backspace", session_id)
-            if err:
-                return prep, err
+            for k in ("Control+a", "Backspace"):
+                if err := await _dispatch_named_key(tool, k, session_id):
+                    return True, err
     elif needs_end:
-        err = await _dispatch_named_key(tool, "End", session_id)
-        if err:
-            return prep, err
-    return prep, None
+        if err := await _dispatch_named_key(tool, "End", session_id):
+            return False, err
+    return needs_clear, None
+
+
+async def _focus_element_once(
+    tool: str,
+    selector: str,
+    frame_id: str | None,
+    session_id: str,
+    *,
+    clear: bool = False,
+) -> tuple[dict[str, Any], str | None]:
+    """Focus ``selector`` (clicking if needed) BEFORE selecting/clearing or moving caret."""
+    prep, err = await _focus_and_click_if_needed(tool, selector, frame_id, session_id)
+    if err:
+        return prep, err
+    needs_clear, caret_err = await _apply_clear_or_caret(tool, selector, frame_id, session_id, clear)
+    prep["needsClear"] = needs_clear
+    return prep, caret_err
 
 
 async def _read_control_value(
@@ -620,6 +637,84 @@ async def _read_control_value(
     )
 
 
+async def _type_chars_loop(
+    tool: str,
+    normalized: str,
+    selector: str | None,
+    frame_id: str | None,
+    session_id: str,
+    needs_refocus: bool,
+    cadence: list[float] | None,
+) -> str | None:
+    """Dispatch each resolved keystroke with optional refocus and cadence."""
+    total = len(normalized)
+    for index, ch in enumerate(normalized):
+        if selector and index > 0 and needs_refocus:
+            await _ensure_focus_caret_end(tool, selector, frame_id, session_id)
+        _, _, key_err = await _dispatch_key_spec(tool, resolve_key(ch), session_id)
+        if key_err:
+            return key_err
+        if cadence is not None and index < total - 1 and index < len(cadence) and cadence[index] > 0:
+            await asyncio.sleep(cadence[index] / 1000.0)
+    return None
+
+
+async def _verify_or_recover_typed(
+    tool: str,
+    normalized: str,
+    selector: str | None,
+    frame_id: str | None,
+    session_id: str,
+    is_password: bool,
+    cadence: list[float] | None,
+    flow_ctx: dict[str, Any],
+    fate: Any,
+) -> tuple[str | None, int | None, bool, str | None]:
+    """Verify full typed value; recover on dynamic drift or raise ``input_truncated``."""
+    final_val, final_len, final_pw, max_len = await _read_control_value(tool, selector, frame_id, session_id)
+    expected = normalized[:max_len] if max_len > 0 else normalized
+    if not (selector and not is_password and not final_pw):
+        return final_val, final_len, final_pw, None
+    if final_val != expected:
+        await asyncio.sleep(0.03)
+        final_val, final_len, final_pw, max_len = await _read_control_value(tool, selector, frame_id, session_id)
+        expected = normalized[:max_len] if max_len > 0 else normalized
+    if final_val != expected:
+        if flow_ctx.get("origin") and flow_ctx.get("flowKey") and flow_ctx.get("frameworks"):
+            fate.record_flow_reaction(
+                str(flow_ctx["origin"]),
+                str(flow_ctx.get("path") or "/"),
+                str(flow_ctx["flowKey"]),
+                {"remountsOnKey": True, "dropsFocusOnKey": True},
+            )
+        _, ref_err = await _focus_element_once(tool, selector, frame_id, session_id, clear=True)
+        if ref_err:
+            return final_val, final_len, final_pw, ref_err
+        key_err = await _type_chars_loop(tool, normalized, selector, frame_id, session_id, True, cadence)
+        if key_err:
+            return final_val, final_len, final_pw, key_err
+        final_val, final_len, final_pw, max_len = await _read_control_value(tool, selector, frame_id, session_id)
+        expected = normalized[:max_len] if max_len > 0 else normalized
+    if final_val != expected and cadence is None and normalized:
+        _, ref_err = await _focus_element_once(tool, selector, frame_id, session_id, clear=True)
+        if not ref_err:
+            await _safe_mirage_call(tool, "Page.insertText", {"text": normalized}, session_id=session_id)
+            await asyncio.sleep(0.03)
+            final_val, final_len, final_pw, max_len = await _read_control_value(tool, selector, frame_id, session_id)
+            expected = normalized[:max_len] if max_len > 0 else normalized
+    if final_val != expected:
+        return final_val, final_len, final_pw, _json_error(
+            tool,
+            f"typed value truncated or rejected (expected {len(expected)} chars, got {len(final_val or '')})",
+            "input_truncated",
+            selector=selector,
+            expectedLength=len(expected),
+            actualLength=len(final_val or ""),
+            value=final_val,
+        )
+    return final_val, final_len, final_pw, None
+
+
 async def _dispatch_text_keys(
     tool: str,
     text_value: str,
@@ -638,107 +733,48 @@ async def _dispatch_text_keys(
         if wait_err:
             return None, wait_err
     sel_expr = selector_js(selector) if selector else None
-    engine = _mirage_engine()
-    fate = _get_fate()
+    engine, fate = _mirage_engine(), _get_fate()
     flow_ctx = await resolve_dynamic_flow(
         engine, session_id, frame_id,
         selector=selector, selector_expr=sel_expr, action_kind="key_text", fate=fate,
     )
 
-    cleared = False
-    is_password = False
+    cleared, is_password = False, False
     if selector:
         prep, err = await _focus_element_once(tool, selector, frame_id, session_id, clear=clear)
         if err:
             return None, err
-        cleared = bool(prep.get("needsClear"))
-        is_password = bool(prep.get("password"))
+        cleared, is_password = bool(prep.get("needsClear")), bool(prep.get("password"))
     elif clear:
         cleared, clear_err = await _clear_active_element(tool, frame_id, session_id)
         if clear_err:
             return None, clear_err
 
-    flow = flow_ctx.get("flow") or {}
-    focus_beh = flow.get("focusBehavior") or {}
+    focus_beh = (flow_ctx.get("flow") or {}).get("focusBehavior") or {}
     needs_refocus = bool(focus_beh.get("remountsOnKey") or focus_beh.get("dropsFocusOnKey"))
     should_observe = flow_ctx.get("mode") in ("learned_full", "learned_delta", "delta")
     if should_observe:
         await _safe_mirage_eval_result(tool, observe_reaction_js("arm", sel_expr), frame_id, session_id=session_id)
 
-    total = len(normalized)
-    for index, ch in enumerate(normalized):
-        if selector and index > 0 and needs_refocus:
-            await _ensure_focus_caret_end(tool, selector, frame_id, session_id)
-        spec = resolve_key(ch)
-        _, _, key_err = await _dispatch_key_spec(tool, spec, session_id)
-        if key_err:
-            return None, key_err
-        if cadence is not None and index < total - 1 and index < len(cadence) and cadence[index] > 0:
-            await asyncio.sleep(cadence[index] / 1000.0)
+    key_err = await _type_chars_loop(tool, normalized, selector, frame_id, session_id, needs_refocus, cadence)
+    if key_err:
+        return None, key_err
 
     if should_observe and flow_ctx.get("origin") and flow_ctx.get("flowKey"):
         obs = await _safe_mirage_eval_result(tool, observe_reaction_js("collect", sel_expr), frame_id, session_id=session_id)
         if isinstance(obs, dict):
             reaction, has_r = _evaluate_value(obs)
             if has_r and isinstance(reaction, dict):
-                fate.record_flow_reaction(
-                    str(flow_ctx["origin"]),
-                    str(flow_ctx.get("path") or "/"),
-                    str(flow_ctx["flowKey"]),
-                    reaction,
-                )
+                fate.record_flow_reaction(str(flow_ctx["origin"]), str(flow_ctx.get("path") or "/"), str(flow_ctx["flowKey"]), reaction)
 
-    final_val, final_len, final_pw, max_len = await _read_control_value(tool, selector, frame_id, session_id)
-    expected = normalized[:max_len] if max_len > 0 else normalized
-    if selector and not is_password and not final_pw and final_val != expected:
-        await asyncio.sleep(0.03)
-        final_val, final_len, final_pw, max_len = await _read_control_value(tool, selector, frame_id, session_id)
-        expected = normalized[:max_len] if max_len > 0 else normalized
-
-    if selector and not is_password and not final_pw and final_val != expected:
-        if flow_ctx.get("origin") and flow_ctx.get("flowKey") and flow_ctx.get("frameworks"):
-            fate.record_flow_reaction(
-                str(flow_ctx["origin"]),
-                str(flow_ctx.get("path") or "/"),
-                str(flow_ctx["flowKey"]),
-                {"remountsOnKey": True, "dropsFocusOnKey": True},
-            )
-        _, ref_err = await _focus_element_once(tool, selector, frame_id, session_id, clear=True)
-        if ref_err:
-            return None, ref_err
-        for index, ch in enumerate(normalized):
-            if index > 0:
-                await _ensure_focus_caret_end(tool, selector, frame_id, session_id)
-            spec = resolve_key(ch)
-            _, _, key_err = await _dispatch_key_spec(tool, spec, session_id)
-            if key_err:
-                return None, key_err
-            if cadence is not None and index < total - 1 and index < len(cadence) and cadence[index] > 0:
-                await asyncio.sleep(cadence[index] / 1000.0)
-        final_val, final_len, final_pw, max_len = await _read_control_value(tool, selector, frame_id, session_id)
-        expected = normalized[:max_len] if max_len > 0 else normalized
-
-    if selector and not is_password and not final_pw and final_val != expected and cadence is None and normalized:
-        _, ref_err = await _focus_element_once(tool, selector, frame_id, session_id, clear=True)
-        if not ref_err:
-            await _safe_mirage_call(tool, "Page.insertText", {"text": normalized}, session_id=session_id)
-            await asyncio.sleep(0.03)
-            final_val, final_len, final_pw, max_len = await _read_control_value(tool, selector, frame_id, session_id)
-            expected = normalized[:max_len] if max_len > 0 else normalized
-
-    if selector and not is_password and not final_pw and final_val != expected:
-        return None, _json_error(
-            tool,
-            f"typed value truncated or rejected (expected {len(expected)} chars, got {len(final_val or '')})",
-            "input_truncated",
-            selector=selector,
-            expectedLength=len(expected),
-            actualLength=len(final_val or ""),
-            value=final_val,
-        )
+    final_val, final_len, final_pw, verify_err = await _verify_or_recover_typed(
+        tool, normalized, selector, frame_id, session_id, is_password, cadence, flow_ctx, fate,
+    )
+    if verify_err:
+        return None, verify_err
 
     return {
-        "typed_length": total,
+        "typed_length": len(normalized),
         "cleared": cleared,
         "value": final_val,
         "valueLength": final_len,
@@ -1448,6 +1484,11 @@ async def mirage_click(selector: str, timeout: float = 10.0, return_snapshot: bo
         if isinstance(ready, str):
             return ready
         x, y = ready
+        flow_ctx = await resolve_dynamic_flow(
+            _mirage_engine(), session_id, frame_id,
+            selector=selector_value, selector_expr=selector_js(selector_value),
+            action_kind="click", fate=_get_fate(),
+        )
         initial_ctx = _frame_context_id(frame_id, session_id)
         initial_nav = _frame_nav_seq(frame_id, session_id)
         down = await _dispatch_mouse("mousedown", x, y, button=0, buttons=1, session_id=session_id)
@@ -1462,6 +1503,9 @@ async def mirage_click(selector: str, timeout: float = 10.0, return_snapshot: bo
             "clicked": selector_value, "x": x, "y": y, "waited": True,
             "mousedown": down, "mouseup": up,
         }
+        if flow_ctx.get("frameworks"):
+            result["flowMode"] = flow_ctx.get("mode")
+            result["frameworks"] = flow_ctx.get("frameworks")
         if return_snapshot:
             from kahin.tools.agent_mirage import _snapshot_for_session  # noqa: PLC0415
             result["snapshot"] = orjson.loads(await _snapshot_for_session(session_id, max_tokens=1500, frame_id=frame_id))
@@ -1513,6 +1557,36 @@ async def mirage_type(
             selector=selector_value, selector_expr=selector_js(selector_value),
             action_kind="type", fate=_get_fate(),
         )
+        flow_input_mode = (flow_ctx.get("flow") or {}).get("inputMode")
+        if flow_input_mode in ("key_dispatch", "refocus_key_dispatch") and text_value:
+            outcome, type_err = await _dispatch_text_keys(
+                "kahin_mirage_type",
+                text_value,
+                clear=clear,
+                selector=selector_value,
+                frame_id=frame_id,
+                session_id=session_id,
+                cadence=None,
+                timeout=timeout_value,
+            )
+            if type_err:
+                return type_err
+            assert outcome is not None
+            payload = {
+                "typed": len(text_value),
+                "selector": selector_value,
+                "cleared": outcome["cleared"],
+                "changed": True,
+                "value": outcome["value"],
+                "valueLength": outcome["valueLength"],
+                "flowMode": flow_ctx.get("mode"),
+                "frameworks": flow_ctx.get("frameworks") or [],
+                "result": {},
+            }
+            if return_snapshot:
+                from kahin.tools.agent_mirage import _snapshot_for_session  # noqa: PLC0415
+                payload["snapshot"] = orjson.loads(await _snapshot_for_session(session_id, max_tokens=1500, frame_id=frame_id))
+            return orjson.dumps(payload, option=orjson.OPT_INDENT_2).decode()
         focused, err = await _focus_element_once("kahin_mirage_type", selector_value, frame_id, session_id, clear=clear)
         if err:
             return err
@@ -1727,6 +1801,11 @@ async def mirage_focus(selector: str, timeout: float = 10.0, frame_id: str | Non
         )
         if isinstance(ready, str):
             return ready
+        await resolve_dynamic_flow(
+            _mirage_engine(), session_id, frame_id,
+            selector=selector_value, selector_expr=selector_js(selector_value),
+            action_kind="focus", fate=_get_fate(),
+        )
         expr = (
             "(() => {"
             f"  const el = {selector_js(selector_value)};"
@@ -1807,6 +1886,11 @@ async def mirage_hover(selector: str, timeout: float = 10.0, frame_id: str | Non
         )
         if isinstance(ready, str):
             return ready
+        await resolve_dynamic_flow(
+            _mirage_engine(), session_id, frame_id,
+            selector=selector_value, selector_expr=selector_js(selector_value),
+            action_kind="hover", fate=_get_fate(),
+        )
         x, y = ready
         move = await _dispatch_mouse("mousemove", x, y, button=0, buttons=0, session_id=session_id)
         if _is_error_response(move):
@@ -2000,6 +2084,13 @@ async def mirage_get_value(selector: str, frame_id: str | None = None) -> str:
             locs = parse_locator(selector_value)
         except ValueError as exc:
             return _json_error("kahin_mirage_get_value", str(exc), "invalid_argument", field="selector")
+        session_id, capture_error = await _capture_page_session("kahin_mirage_get_value")
+        if not capture_error and session_id:
+            await resolve_dynamic_flow(
+                _mirage_engine(), session_id, frame_id,
+                selector=selector_value, selector_expr=selector_js(selector_value),
+                action_kind="get_value", fate=_get_fate(),
+            )
         if locs[-1].engine == "index":
             candidates_js = f"(() => {{ const el = {selector_js(selector_value)}; return el ? [el] : []; }})()"
         else:
@@ -2258,9 +2349,20 @@ async def mirage_key_press(
             wait_err = await _wait_selector_mounted(tool, selector_value, frame_id, session_id, timeout_value)
             if wait_err:
                 return wait_err
+            flow_ctx = await resolve_dynamic_flow(
+                _mirage_engine(), session_id, frame_id,
+                selector=selector_value, selector_expr=selector_js(selector_value),
+                action_kind="key_press", fate=_get_fate(),
+            )
             _, focus_err = await _focus_element_once(tool, selector_value, frame_id, session_id, clear=False)
             if focus_err:
                 return focus_err
+        else:
+            flow_ctx = await resolve_dynamic_flow(
+                _mirage_engine(), session_id, frame_id,
+                selector=None, selector_expr=None,
+                action_kind="key_press", fate=_get_fate(),
+            )
         down, up, key_err = await _dispatch_key_spec(tool, spec, session_id)
         if key_err:
             return key_err
@@ -2275,6 +2377,8 @@ async def mirage_key_press(
             payload["modifiers"] = list(spec.modifiers)
         if selector_value:
             payload["selector"] = selector_value
+        if flow_ctx.get("frameworks"):
+            payload["flowMode"] = flow_ctx.get("mode")
         return orjson.dumps(payload, option=orjson.OPT_INDENT_2).decode()
 
 

@@ -30,7 +30,9 @@ from kahin.stealth import (
     score_checks,
     unpin_identity,
 )
-from kahin.tools._common import _DW, _RO, _RW, _healer_ref
+from kahin.locators import selector_js
+from kahin.residual_self.fate import resolve_dynamic_flow
+from kahin.tools._common import _DW, _RO, _RW, _get_fate, _healer_ref, _mirage_engine
 from kahin.tools.pilot_mirage import (
     _MAX_COORDINATE,
     _MAX_KEY_TEXT_LENGTH,
@@ -42,6 +44,7 @@ from kahin.tools.pilot_mirage import (
     _capture_page_session,
     _dispatch_mouse,
     _dispatch_text_keys,
+    _element_point,
     _frame_alive_live,
     _frame_context_changed,
     _frame_context_id,
@@ -243,6 +246,11 @@ async def mirage_click_humanized(
         if isinstance(ready, str):
             return ready
         target_x, target_y = ready
+        flow_ctx = await resolve_dynamic_flow(
+            _mirage_engine(), session_id, frame_id,
+            selector=selector_value, selector_expr=selector_js(selector_value),
+            action_kind="click_humanized", fate=_get_fate(),
+        )
         initial_ctx = _frame_context_id(frame_id, session_id)
         initial_nav = _frame_nav_seq(frame_id, session_id)
         start_x, start_y = get_last_mouse_position()
@@ -257,6 +265,10 @@ async def mirage_click_humanized(
         last_pos = (start_x, start_y)
         for index, (px, py) in enumerate(points):
             if index == len(points) - 1:
+                live_point = await _element_point(selector_value, frame_id, session_id=session_id, tool="kahin_mirage_click_humanized")
+                if isinstance(live_point, tuple):
+                    target_x, target_y = live_point
+                    px, py = live_point
                 if (px, py) != last_pos:
                     if _frame_context_changed(frame_id, initial_ctx, session_id) or _frame_nav_seq(frame_id, session_id) != initial_nav:
                         return _json_error("kahin_mirage_click_humanized", "target frame detached or navigated during click", "frame_detached", frame_id=frame_id)
@@ -290,6 +302,9 @@ async def mirage_click_humanized(
             "press_delay_ms": delay_value,
             "points": [[p[0], p[1]] for p in points],
         }
+        if flow_ctx.get("frameworks"):
+            payload["flowMode"] = flow_ctx.get("mode")
+            payload["frameworks"] = flow_ctx.get("frameworks")
         if return_snapshot:
             from kahin.tools.agent_mirage import _snapshot_for_session  # noqa: PLC0415
             payload["snapshot"] = orjson.loads(await _snapshot_for_session(session_id, max_tokens=1500, frame_id=frame_id))

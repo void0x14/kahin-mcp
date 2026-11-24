@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import base64
 import math
+import time
 from numbers import Integral
 from typing import Any
 
@@ -22,6 +23,12 @@ import orjson
 
 from kahin import _state as state
 from kahin._mcp import mcp
+from kahin.the_source.architect import (
+    enrich_network_event,
+    enrich_response_body,
+    lookup_server_action,
+    resolve_server_actions_from_engine,
+)
 from kahin.tools._common import (
     _DW,
     _RO,
@@ -361,10 +368,16 @@ def _network_summary(event: dict[str, Any]) -> dict[str, Any]:
         "resourceType": params.get("type") or params.get("resourceType"),
     }
     if response:
+        mime_type = response.get("mimeType")
+        if not mime_type:
+            for h in response.get("headers") or ():
+                if isinstance(h, dict) and str(h.get("name", "")).lower() == "content-type":
+                    mime_type = str(h.get("value") or "").split(";", 1)[0].strip() or None
+                    break
         summary.update({
             "status": response.get("status"),
             "statusText": response.get("statusText"),
-            "mimeType": response.get("mimeType"),
+            "mimeType": mime_type,
         })
     if params.get("errorText") is not None:
         summary["errorText"] = params.get("errorText")
@@ -395,6 +408,37 @@ def _owner_session_id(request_id: str, preferred_session: str | None = None) -> 
     return owners[0] if len(owners) == 1 else None
 
 
+def _collect_next_action_ids(events: list[dict[str, Any]]) -> list[str]:
+    ids: list[str] = []
+    for ev in events:
+        params = ev.get("params") or {}
+        for hdr in params.get("headers") or ():
+            if isinstance(hdr, dict) and str(hdr.get("name", "")).lower() == "next-action":
+                val = str(hdr.get("value") or "").strip()
+                if val and lookup_server_action(val) is None and val not in ids:
+                    ids.append(val)
+    return ids
+
+
+def _paired_network_events(request_id: str, session_id: str) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
+    req_ev: dict[str, Any] | None = None
+    resp_ev: dict[str, Any] | None = None
+    for ev in reversed(state._network_requests):
+        if not isinstance(ev, dict) or ev.get("session_id") != session_id:
+            continue
+        params = ev.get("params") or {}
+        if params.get("requestId") != request_id:
+            continue
+        ev_name = ev.get("event")
+        if ev_name == "responseReceived" and resp_ev is None:
+            resp_ev = ev
+        elif ev_name == "requestWillBeSent" and req_ev is None:
+            req_ev = ev
+        if req_ev is not None and resp_ev is not None:
+            break
+    return req_ev, resp_ev
+
+
 @mcp.tool(name="kahin_mirage_network_requests", annotations=_RO)
 async def mirage_network_requests(limit: int = 50, detail: bool = False) -> str:
     """Mirage: recent network requests from the buffered event stream
@@ -415,7 +459,21 @@ async def mirage_network_requests(limit: int = 50, detail: bool = False) -> str:
             and e.get("event") in _REQUEST_EVENTS
             and e.get("session_id") == current_session
         ]
-        items = reqs if detail else [_network_summary(item) for item in reqs]
+        selected = reqs[-effective:] if effective else []
+        missing_actions = _collect_next_action_ids(selected)
+        if missing_actions:
+            await resolve_server_actions_from_engine(
+                _mirage_engine(), current_session, missing_actions, reqs, budget_ms=14.0,
+            )
+        dl = time.perf_counter() + 0.018
+        enriched_tail = [
+            enrich_network_event(
+                item, detail=detail, summary=None if detail else _network_summary(item), deadline=dl,
+            )
+            for item in selected
+        ]
+        # Pass enriched tail while preserving total count metadata when clipped.
+        items = reqs[:-len(selected)] + enriched_tail if selected and len(reqs) > len(selected) else enriched_tail
         return _bounded_list(items, int(limit), effective, clamped)
 
 
@@ -483,10 +541,31 @@ async def mirage_get_response_body(request_id: str) -> str:
         body_truncated = len(body_bytes) > _MAX_RESPONSE_BODY_BYTES
         body_bytes = body_bytes[:_MAX_RESPONSE_BODY_BYTES]
         truncated = len(raw) > len(raw_prefix) or body_truncated
+        body_text = body_bytes.decode("utf-8", errors="replace")
+        req_ev, resp_ev = _paired_network_events(request_id, owner_session)
+        if req_ev is not None:
+            missing = _collect_next_action_ids([req_ev])
+            if missing:
+                await resolve_server_actions_from_engine(
+                    engine, owner_session, missing, list(state._network_requests), budget_ms=12.0,
+                )
+        req_params = (req_ev or {}).get("params") or {}
+        resp_payload = _network_response_payload(resp_ev) if resp_ev else {}
         out: dict[str, Any] = {
-            "body": body_bytes.decode("utf-8", errors="replace"),
+            "body": body_text,
             "base64body": raw_prefix,
         }
+        decoded = enrich_response_body(
+            body_text,
+            body_bytes,
+            content_type=str(resp_payload.get("mimeType") or ""),
+            url=str(req_params.get("url") or resp_payload.get("url") or ""),
+            request_event=req_ev,
+            response_event=resp_ev,
+            budget_ms=15.0,
+        )
+        if decoded is not None:
+            out["decoded"] = decoded
         if "evicted" in result:
             out["evicted"] = result["evicted"]
         if truncated:

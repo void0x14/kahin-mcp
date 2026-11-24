@@ -11,19 +11,21 @@ from kahin.the_twins.chassis import EventData
 _MAX_EVENT_DEPTH = 8
 _MAX_EVENT_ITEMS = 100
 _MAX_EVENT_STRING = 4096
+_MAX_POST_DATA_STRING = 16384
 
 
-def _bound_event(value: Any, depth: int = 0) -> Any:
+def _bound_event(value: Any, depth: int = 0, key: str | None = None) -> Any:
     """Keep debug buffers useful without allowing page data to become a RAM sink."""
     if depth >= _MAX_EVENT_DEPTH:
         return "[event depth truncated]"
     if isinstance(value, str):
-        if len(value) <= _MAX_EVENT_STRING:
+        limit = _MAX_POST_DATA_STRING if key == "postData" else _MAX_EVENT_STRING
+        if len(value) <= limit:
             return value
-        return value[:_MAX_EVENT_STRING] + f"…[truncated {len(value) - _MAX_EVENT_STRING} chars]"
+        return value[:limit] + f"…[truncated {len(value) - limit} chars]"
     if isinstance(value, dict):
         items = list(value.items())[:_MAX_EVENT_ITEMS]
-        result = {str(key): _bound_event(item, depth + 1) for key, item in items}
+        result = {str(k): _bound_event(item, depth + 1, k) for k, item in items}
         if len(value) > len(items):
             result["__truncated_items__"] = len(value) - len(items)
         return result
@@ -59,6 +61,15 @@ def _on_network_event(evt: EventData) -> None:
             "timestamp": time.time(),
             "session_id": evt.session_id,
         })
+        if evt.method == "Network.requestWillBeSent" and isinstance(evt.params, dict):
+            for hdr in evt.params.get("headers") or ():
+                if isinstance(hdr, dict) and str(hdr.get("name", "")).lower() == "next-action":
+                    aid = hdr.get("value")
+                    if isinstance(aid, str) and aid:
+                        from kahin.the_source.architect import schedule_server_action_prewarm  # noqa: PLC0415
+
+                        schedule_server_action_prewarm(evt.session_id, aid)
+                    break
 
 
 def _on_console_event(evt: EventData) -> None:

@@ -21,12 +21,14 @@ The list tools therefore read the forwarded event buffer
 from __future__ import annotations
 
 import asyncio
+import time
 from typing import Any
 
 import orjson
 
 from kahin import _state as state
 from kahin._mcp import mcp
+from kahin.the_source.architect import decode_inline_value
 from kahin.the_twins.mirage import describe_dialog
 from kahin.tools._common import _RO, _RW, _healer_ref, _mirage_call, _mirage_engine, _require_mirage
 
@@ -312,6 +314,7 @@ async def mirage_websocket_list() -> str:
         engine = _mirage_engine()
         current_session = engine._sessions.get(engine._current_target or "")
         sockets: dict[str, dict[str, Any]] = {}
+        dl = time.perf_counter() + 0.015
         for e in state._current_event_log:
             if e.get("session_id") != current_session:
                 continue
@@ -341,6 +344,11 @@ async def mirage_websocket_list() -> str:
             elif name in ("Page.webSocketFrameSent", "Page.webSocketFrameReceived"):
                 s = sockets.get(params.get("wsid", ""))
                 if s:
+                    raw_ws = params.get("data", "")
                     s["lastOpcode"] = params.get("opcode")
-                    s["lastDataSize"] = len(params.get("data", ""))
+                    s["lastDataSize"] = len(raw_ws)
+                    if isinstance(raw_ws, str):
+                        dec = decode_inline_value(raw_ws, deadline=dl)
+                        if dec is not None:
+                            s["lastDecoded"] = dec
         return orjson.dumps(list(sockets.values()), option=orjson.OPT_INDENT_2).decode()

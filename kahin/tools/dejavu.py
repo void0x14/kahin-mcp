@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import orjson
+import time
 from typing import Any
 
 from kahin import _state as state
 from kahin._mcp import mcp
+from kahin.the_source.architect import enrich_network_event
 from kahin.tools._common import _RO, _healer_ref, _network_response_payload, _require_engine, _safe_cdp
 
 _MAX_LIMIT = 1000
@@ -74,7 +76,16 @@ async def list_network_requests(limit: int = 20, detail: bool = False) -> str:
         if err:
             return err
         events = list(state._network_requests)[-_limit(limit, default=20):]
-        items = events if detail else [_network_summary(event) for event in events]
+        dl = time.perf_counter() + 0.018
+        items = [
+            enrich_network_event(
+                event,
+                detail=detail,
+                summary=None if detail else _network_summary(event),
+                deadline=dl,
+            )
+            for event in events
+        ]
         return orjson.dumps(
             items,
             option=orjson.OPT_INDENT_2,

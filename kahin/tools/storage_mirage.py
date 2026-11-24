@@ -9,12 +9,14 @@ through Runtime.evaluate (web platform APIs, not fakes).
 from __future__ import annotations
 
 import math
+import time
 from numbers import Integral, Real
 from typing import Any
 
 import orjson
 
 from kahin._mcp import mcp
+from kahin.the_source.architect import decode_inline_value
 from kahin.tools._common import (
     _DW,
     _RO,
@@ -198,6 +200,7 @@ def _bounded_cookie_result(raw: str) -> str:
         return raw
     cookies = payload["cookies"]
     kept: list[dict[str, Any]] = []
+    dl = time.perf_counter() + 0.015
     for cookie in cookies[:_MAX_COOKIES]:
         if not isinstance(cookie, dict):
             continue
@@ -208,6 +211,10 @@ def _bounded_cookie_result(raw: str) -> str:
                 bounded[field] = value[:_MAX_COOKIE_TEXT]
             elif isinstance(value, bool) or (isinstance(value, (int, float)) and not isinstance(value, bool)):
                 bounded[field] = value
+        if isinstance(bounded.get("value"), str):
+            dec = decode_inline_value(bounded["value"], deadline=dl)
+            if dec is not None:
+                bounded["decoded"] = dec
         kept.append(bounded)
     result = dict(payload)
     result["cookies"] = kept
@@ -249,6 +256,24 @@ async def mirage_cookie_clear() -> str:
         return await _mirage_call("Browser.clearCookies", _context_params())
 
 
+def _enrich_storage_list(raw: str) -> str:
+    try:
+        entries = orjson.loads(raw)
+    except (TypeError, orjson.JSONDecodeError):
+        return raw
+    if not isinstance(entries, list):
+        return raw
+    dl = time.perf_counter() + 0.015
+    changed = False
+    for entry in entries:
+        if isinstance(entry, dict) and isinstance(entry.get("value"), str):
+            dec = decode_inline_value(entry["value"], deadline=dl)
+            if dec is not None:
+                entry["decoded"] = dec
+                changed = True
+    return orjson.dumps(entries, option=orjson.OPT_INDENT_2).decode() if changed else raw
+
+
 @mcp.tool(name="kahin_mirage_storage_local_get", annotations=_RO)
 async def mirage_storage_local_get(limit: int = 200) -> str:
     """Mirage: up to ``limit`` localStorage entries of the current origin.
@@ -258,7 +283,7 @@ async def mirage_storage_local_get(limit: int = 200) -> str:
         checked, error = _storage_limit(limit, tool)
         if error:
             return error
-        return await _mirage_evaluate(_storage_expression("localStorage", checked))
+        return _enrich_storage_list(await _mirage_evaluate(_storage_expression("localStorage", checked)))
 
 
 @mcp.tool(name="kahin_mirage_storage_local_set", annotations=_RW)
@@ -294,4 +319,4 @@ async def mirage_storage_session_get(limit: int = 200) -> str:
         checked, error = _storage_limit(limit, tool)
         if error:
             return error
-        return await _mirage_evaluate(_storage_expression("sessionStorage", checked))
+        return _enrich_storage_list(await _mirage_evaluate(_storage_expression("sessionStorage", checked)))

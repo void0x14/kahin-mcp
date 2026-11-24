@@ -528,13 +528,58 @@ def summarize_ax_tree(raw_tree: dict[str, Any] | None) -> dict[str, Any]:
     return {"totalNodes": total, "interactive": interactive}
 
 
+_AX_ROLE_TO_LOCATOR: dict[str, str] = {
+    "entry": "textbox",
+    "pushbutton": "button",
+    "link": "link",
+    "combobox": "combobox",
+    "checkbox": "checkbox",
+    "radio": "radio",
+    "textbox": "textbox",
+    "button": "button",
+}
+
+
+def lookup_stored_flow(
+    engine: Any,
+    fate: FateDB,
+    action_kind: str,
+    selector: str | None,
+) -> tuple[str, str, dict[str, Any] | None]:
+    """Zero-roundtrip in-memory FateDB lookup from the active Mirage target URL."""
+    from urllib.parse import urlsplit  # noqa: PLC0415
+
+    target_infos = getattr(engine, "_target_infos", None) or {}
+    cur_target = getattr(engine, "_current_target", None) or ""
+    url = str((target_infos.get(cur_target) or {}).get("url") or "")
+    if not url:
+        return "", "/", None
+    parts = urlsplit(url)
+    origin = f"{parts.scheme}://{parts.netloc}" if parts.scheme and parts.netloc else ""
+    path = parts.path or "/"
+    if not origin:
+        return "", "/", None
+    return origin, path, fate.get_flow(origin, path, f"{action_kind}:{selector or 'active'}")
+
+
+def fallback_role_selector(flow: dict[str, Any] | None) -> str | None:
+    """Derive a ``role=<axRole> "<axName>"`` fallback selector from learned AX metadata."""
+    if not isinstance(flow, dict):
+        return None
+    ax_role = str(flow.get("axRole") or "").strip().lower()
+    ax_name = str(flow.get("axName") or "").strip().replace('"', '\\"')
+    mapped = _AX_ROLE_TO_LOCATOR.get(ax_role)
+    if mapped and ax_name:
+        return f'role={mapped} "{ax_name}"'
+    return None
+
+
 def _derive_flow_strategy(
     probe: dict[str, Any],
     ax_summary: dict[str, Any],
     action_kind: str,
 ) -> dict[str, Any]:
     """Derive exact 1:1 execution strategy from live DOM + AX evidence."""
-    in_shadow = bool(probe.get("inShadow"))
     fw_props = bool(probe.get("hasFrameworkProps"))
     val = probe.get("value")
     w_val = probe.get("wrappedValue")
@@ -556,7 +601,6 @@ def _derive_flow_strategy(
     )
     return {
         "flowSig": str(probe.get("flowSig") or ""),
-        "resolveMode": "shadow_css" if in_shadow else "locator",
         "inputMode": input_mode,
         "valueReadMode": value_read_mode,
         "focusBehavior": {
@@ -564,6 +608,7 @@ def _derive_flow_strategy(
             "hasFrameworkProps": fw_props,
             "remountsOnKey": False,
             "dropsFocusOnKey": False,
+            "needsOverlayClear": False,
         },
         "axRole": ax_match.get("role") if isinstance(ax_match, dict) else None,
         "axName": ax_match.get("name") if isinstance(ax_match, dict) else None,
@@ -628,6 +673,17 @@ async def _probe_hydration_once(
         return None
 
 
+def _is_hydration_settled(last: dict[str, Any], was_empty: bool, quiet_for: float) -> bool:
+    """Return True when dynamic framework hydration/mounting has settled."""
+    ic = int(last.get("interactiveCount") or 0)
+    pending = bool(last.get("clerkPending") or last.get("busy"))
+    if pending:
+        return False
+    if ic > 0:
+        return True
+    return quiet_for >= 0.8
+
+
 async def wait_for_dynamic_hydration(
     engine: Any,
     session_id: str,
@@ -653,7 +709,7 @@ async def wait_for_dynamic_hydration(
         }
 
     first_ic = int(first.get("interactiveCount") or 0)
-    if first_ic > 0 and not first.get("clerkPending") and not first.get("busy"):
+    if _is_hydration_settled(first, first_ic == 0, 0.0):
         return {
             "frameworks": list(first.get("frameworks") or []),
             "hydrated": True,
@@ -670,17 +726,12 @@ async def wait_for_dynamic_hydration(
     settled = False
 
     while True:
-        ic = int(last.get("interactiveCount") or 0)
-        pending = bool(last.get("clerkPending") or last.get("busy"))
-        if ic > 0 and not pending:
-            if was_empty:
+        if _is_hydration_settled(last, was_empty, loop.time() - quiet_since):
+            if was_empty and int(last.get("interactiveCount") or 0) > 0:
                 await asyncio.sleep(0.15)
                 fresh = await _probe_hydration_once(engine, session_id, frame_id, probe_js)
                 if fresh:
                     last = fresh
-            settled = True
-            break
-        if ic == 0 and not pending and (loop.time() - quiet_since) >= 0.8:
             settled = True
             break
         if loop.time() >= deadline:

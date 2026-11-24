@@ -188,6 +188,40 @@ def _resolve_arg_key(
     return raw_k, False
 
 
+def _coerce_arg_value(tool_name: str, target_k: str, val: Any, expected: set[str]) -> Any:
+    """Coerce explicit scalar/enum aliases to match the target schema."""
+    if target_k == "button" and isinstance(val, str) and "integer" in expected:
+        mapped_btn = {"left": 0, "middle": 1, "right": 2}.get(val.strip().lower())
+        return mapped_btn if mapped_btn is not None else val
+    if target_k == "wait_until" and isinstance(val, str):
+        return _WAIT_UNTIL_ALIASES.get(val.strip().lower(), val)
+    if target_k == "state" and tool_name == "kahin_mirage_expect" and isinstance(val, str):
+        return _EXPECT_STATE_ALIASES.get(val.strip().lower(), val)
+    if "string" in expected and isinstance(val, (int, float)) and not isinstance(val, bool):
+        return str(val)
+    if "integer" in expected and "string" not in expected:
+        if isinstance(val, str):
+            try:
+                f = float(val.strip())
+                return int(f) if f.is_integer() else val
+            except ValueError:
+                return val
+        if isinstance(val, float) and val.is_integer():
+            return int(val)
+    if "number" in expected and "string" not in expected and isinstance(val, str):
+        try:
+            return float(val.strip())
+        except ValueError:
+            return val
+    if "boolean" in expected and "string" not in expected and isinstance(val, str):
+        low = val.strip().lower()
+        if low in ("true", "1", "yes"):
+            return True
+        if low in ("false", "0", "no"):
+            return False
+    return val
+
+
 def _normalize_tool_arguments(tool: Any, arguments: Any) -> Any:
     """Auto-translate unambiguous camelCase/hyphenated keys and explicit aliases."""
     if not isinstance(arguments, dict):
@@ -198,55 +232,20 @@ def _normalize_tool_arguments(tool: Any, arguments: Any) -> Any:
         return arguments
     allowed = list(props.keys())
     allowed_set = set(allowed)
-    norm_to_canonical: dict[str, str] = {}
-    for cand in allowed:
-        norm = _normalize_arg_name(cand)
-        if norm not in norm_to_canonical:
-            norm_to_canonical[norm] = cand
+    norm_to_canonical = {_normalize_arg_name(c): c for c in allowed}
+    tool_name = getattr(tool, "name", "")
 
     translated: dict[str, Any] = {}
     for raw_k, val in arguments.items():
         target_k, is_ms_timeout = _resolve_arg_key(str(raw_k), allowed_set, norm_to_canonical, arguments)
         if is_ms_timeout and isinstance(val, (int, float)) and not isinstance(val, bool):
             val = float(val) / 1000.0
-        prop_schema = props.get(target_k)
-        expected = _schema_types(prop_schema)
+        expected = _schema_types(props.get(target_k))
         if val is None and "null" not in expected and target_k in allowed_set:
             continue
-        if target_k == "button" and isinstance(val, str) and "integer" in expected:
-            mapped_btn = {"left": 0, "middle": 1, "right": 2}.get(val.strip().lower())
-            if mapped_btn is not None:
-                val = mapped_btn
-        elif target_k == "wait_until" and isinstance(val, str):
-            val = _WAIT_UNTIL_ALIASES.get(val.strip().lower(), val)
-        elif target_k == "state" and getattr(tool, "name", "") == "kahin_mirage_expect" and isinstance(val, str):
-            val = _EXPECT_STATE_ALIASES.get(val.strip().lower(), val)
-        elif "string" in expected and isinstance(val, (int, float)) and not isinstance(val, bool):
-            val = str(val)
-        elif "integer" in expected and "string" not in expected:
-            if isinstance(val, str):
-                try:
-                    f = float(val.strip())
-                    if f.is_integer():
-                        val = int(f)
-                except ValueError:
-                    pass
-            elif isinstance(val, float) and val.is_integer():
-                val = int(val)
-        elif "number" in expected and "string" not in expected and isinstance(val, str):
-            try:
-                val = float(val.strip())
-            except ValueError:
-                pass
-        elif "boolean" in expected and "string" not in expected and isinstance(val, str):
-            low = val.strip().lower()
-            if low in ("true", "1", "yes"):
-                val = True
-            elif low in ("false", "0", "no"):
-                val = False
-        translated[target_k] = val
+        translated[target_k] = _coerce_arg_value(tool_name, target_k, val, expected)
     if (
-        getattr(tool, "name", "") == "kahin_mirage_key_press"
+        tool_name == "kahin_mirage_key_press"
         and "key" not in translated
         and isinstance(translated.get("code"), str)
         and translated["code"].strip()

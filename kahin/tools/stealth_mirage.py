@@ -51,6 +51,7 @@ from kahin.tools.pilot_mirage import (
     _frame_nav_seq,
     _is_error_response,
     _json_error,
+    _prepare_click_ready,
     _safe_mirage_eval_result,
     _strict_float,
     _text_arg,
@@ -239,8 +240,8 @@ async def mirage_click_humanized(
         if capture_error:
             return capture_error
         assert session_id is not None
-        ready = await _action_ready(
-            "kahin_mirage_click_humanized", selector_value,
+        ready = await _prepare_click_ready(
+            "kahin_mirage_click_humanized", selector_value, "click_humanized",
             timeout=timeout_value, frame_id=frame_id, session_id=session_id,
         )
         if isinstance(ready, str):

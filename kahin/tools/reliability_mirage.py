@@ -29,8 +29,7 @@ from kahin.expect import (
     visible,
 )
 from kahin.locators import selector_js
-from kahin.residual_self.fate import resolve_dynamic_flow
-from kahin.tools._common import _DW, _RO, _RW, _get_fate, _healer_ref, _mirage_engine
+from kahin.tools._common import _DW, _RO, _RW, _healer_ref, _mirage_engine
 from kahin.tools.pilot_mirage import (
     _MAX_INPUT_TEXT_LENGTH,
     _MAX_SELECTOR_LENGTH,
@@ -255,10 +254,6 @@ async def _check_flow(
         if ready.get("aborted") and isinstance(ready.get("raw"), str):
             return orjson.loads(ready["raw"])
         return {"error": "element is not actionable", "code": ready.get("code") or "timeout", "reason": ready.get("reason")}
-    await resolve_dynamic_flow(
-        _mirage_engine(), session_id, frame_id,
-        selector=selector, selector_expr=selector_js(selector), action_kind="check", fate=_get_fate(),
-    )
     check_js = _CHECKABLE_JS.replace("${ELEMENT_JS}", selector_js(selector))
     kind = await probe(check_js)
     if kind.get("code") == "not_checkable":
@@ -400,10 +395,6 @@ async def mirage_select_option(
             if ready.get("aborted") and isinstance(ready.get("raw"), str):
                 return ready["raw"]
             return _json_error("kahin_mirage_select_option", "element is not actionable", str(ready.get("code") or "timeout"), selector=selector_value)
-        await resolve_dynamic_flow(
-            _mirage_engine(), session_id, frame_id,
-            selector=selector_value, selector_expr=selector_js(selector_value), action_kind="select_option", fate=_get_fate(),
-        )
         criterion = "value" if value is not None else "label" if label is not None else "index"
         wanted: Any = value if value is not None else label if label is not None else index
         expression = (
@@ -451,10 +442,6 @@ async def mirage_dblclick(selector: str, timeout: float = 10.0, return_snapshot:
             if ready.get("aborted") and isinstance(ready.get("raw"), str):
                 return ready["raw"]
             return _json_error("kahin_mirage_dblclick", "element is not actionable", str(ready.get("code") or "timeout"), selector=selector_value)
-        await resolve_dynamic_flow(
-            _mirage_engine(), session_id, frame_id,
-            selector=selector_value, selector_expr=selector_js(selector_value), action_kind="dblclick", fate=_get_fate(),
-        )
         point = await _element_point(selector_value, frame_id, session_id=session_id, tool="kahin_mirage_dblclick")
         if not isinstance(point, tuple):
             return point

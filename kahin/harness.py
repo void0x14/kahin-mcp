@@ -30,11 +30,16 @@ from __future__ import annotations
 import asyncio
 import base64
 import hashlib
+import importlib
+import inspect
 import json
 import os
 import re
+import sys
 import time
+import traceback
 from collections import deque
+from pathlib import Path
 from typing import Any
 
 from mcp import types as mcp_types
@@ -123,6 +128,86 @@ _NO_AUTO_VISUAL_TOOLS = frozenset({
 })
 _PRESERVE_STREAK_TOOLS = frozenset({"kahin_mirage_tab_switch", "kahin_mirage_tab_list", "kahin_mirage_tab_bring_front"})
 _SENSITIVE_ARG_KEYS = frozenset({"destination", "media_destination", "proxy", "password", "token", "api_key"})
+
+
+def _schema_types(prop_schema: Any) -> set[str]:
+    if not isinstance(prop_schema, dict):
+        return set()
+    types: set[str] = set()
+    t = prop_schema.get("type")
+    if isinstance(t, str):
+        types.add(t)
+    elif isinstance(t, list):
+        types.update(str(x) for x in t)
+    for branch in prop_schema.get("anyOf") or prop_schema.get("oneOf") or ():
+        types.update(_schema_types(branch))
+    return types
+
+
+def _normalize_tool_arguments(tool: Any, arguments: Any) -> Any:
+    """Auto-translate unambiguous camelCase/hyphenated keys, strip None on
+    non-nullable optional fields, and gently coerce scalar types."""
+    if not isinstance(arguments, dict):
+        return arguments
+    params_schema = getattr(tool, "parameters", None)
+    props = params_schema.get("properties") if isinstance(params_schema, dict) else None
+    if not isinstance(props, dict) or not props:
+        return arguments
+    allowed = list(props.keys())
+    allowed_set = set(allowed)
+    norm_to_canonical: dict[str, str] = {}
+    for cand in allowed:
+        norm = _normalize_arg_name(cand)
+        if norm not in norm_to_canonical:
+            norm_to_canonical[norm] = cand
+
+    translated: dict[str, Any] = {}
+    for raw_k, val in arguments.items():
+        k_str = str(raw_k)
+        if k_str in allowed_set:
+            target_k = k_str
+        else:
+            norm = _normalize_arg_name(k_str)
+            cand = norm_to_canonical.get(norm)
+            if cand is not None and cand not in arguments:
+                target_k = cand
+            else:
+                target_k = k_str
+
+        prop_schema = props.get(target_k)
+        expected = _schema_types(prop_schema)
+        if val is None and "null" not in expected and target_k in allowed_set:
+            # Omit None on non-nullable optional fields so Python defaults apply.
+            continue
+        if target_k == "button" and isinstance(val, str) and "integer" in expected:
+            mapped_btn = {"left": 0, "middle": 1, "right": 2}.get(val.strip().lower())
+            if mapped_btn is not None:
+                val = mapped_btn
+        elif "string" in expected and isinstance(val, (int, float)) and not isinstance(val, bool):
+            val = str(val)
+        elif "integer" in expected and "string" not in expected:
+            if isinstance(val, str):
+                try:
+                    f = float(val.strip())
+                    if f.is_integer():
+                        val = int(f)
+                except ValueError:
+                    pass
+            elif isinstance(val, float) and val.is_integer():
+                val = int(val)
+        elif "number" in expected and "string" not in expected and isinstance(val, str):
+            try:
+                val = float(val.strip())
+            except ValueError:
+                pass
+        elif "boolean" in expected and "string" not in expected and isinstance(val, str):
+            low = val.strip().lower()
+            if low in ("true", "1", "yes"):
+                val = True
+            elif low in ("false", "0", "no"):
+                val = False
+        translated[target_k] = val
+    return translated
 
 
 
@@ -251,19 +336,6 @@ def enforce_strict_tool_arguments(mcp: Any) -> None:
             tool.parameters = arg_model.model_json_schema(by_alias=True)
         if isinstance(getattr(tool, "parameters", None), dict):
             tool.parameters["additionalProperties"] = False
-_PRESERVE_STREAK_TOOLS = frozenset({
-    "kahin_mirage_tab_switch",
-    "kahin_mirage_tab_list",
-    "kahin_mirage_tab_bring_front",
-})
-_SENSITIVE_ARG_KEYS = frozenset({
-    "destination",
-    "media_destination",
-    "proxy",
-    "password",
-    "token",
-    "api_key",
-})
 
 
 def _env_int(name: str, default: int, minimum: int) -> int:
@@ -837,9 +909,244 @@ def get_harness() -> OperatorHarness:
     return _harness
 
 
+_HOTSWAP_PROTECTED = frozenset({"kahin._state", "kahin._mcp", "kahin.oracle", "kahin.harness"})
+_MODULE_MTIMES: dict[str, int] = {}
+_KAHIN_ROOT = str(Path(__file__).resolve().parent)
+_JUGGLER_TRACE_RE = re.compile(r"chrome://juggler/content/([^\s:'\"]+):(\d+)")
+
+
+def _record_module_mtimes() -> None:
+    for name, mod in list(sys.modules.items()):
+        if not name.startswith("kahin.") or name in _HOTSWAP_PROTECTED:
+            continue
+        path = getattr(mod, "__file__", None)
+        if isinstance(path, str) and path.endswith(".py"):
+            try:
+                _MODULE_MTIMES[name] = os.stat(path).st_mtime_ns
+            except OSError:
+                pass
+
+
+def _changed_kahin_modules() -> list[str]:
+    changed: list[str] = []
+    for name, mod in list(sys.modules.items()):
+        if not name.startswith("kahin.") or name in _HOTSWAP_PROTECTED:
+            continue
+        path = getattr(mod, "__file__", None)
+        if not isinstance(path, str) or not path.endswith(".py"):
+            continue
+        try:
+            mtime = os.stat(path).st_mtime_ns
+        except OSError:
+            continue
+        prev = _MODULE_MTIMES.get(name)
+        if prev is not None and mtime != prev:
+            changed.append(name)
+    return sorted(changed, key=lambda n: (n.startswith("kahin.tools."), n))
+
+
+def _reload_one_module(mcp: Any, mod_name: str) -> tuple[bool, dict[str, Any] | None]:
+    mod = sys.modules.get(mod_name)
+    if mod is None:
+        return False, {"error": f"module {mod_name!r} is not loaded", "code": "module_not_loaded"}
+    manager = mcp._tool_manager
+    tools_map = getattr(manager, "_tools", None)
+    snapshot: dict[str, Any] = {}
+    if isinstance(tools_map, dict):
+        for tname, tobj in list(tools_map.items()):
+            if getattr(getattr(tobj, "fn", None), "__module__", None) == mod_name:
+                snapshot[tname] = tools_map.pop(tname)
+    try:
+        importlib.reload(mod)
+    except Exception as exc:  # noqa: BLE001 - restore tools snapshot on bad edit
+        if isinstance(tools_map, dict):
+            tools_map.update(snapshot)
+        return False, {
+            "error": f"reload failed for {mod_name}: {exc}",
+            "code": "hotswap_failed",
+            "rawError": traceback.format_exc(),
+        }
+    path = getattr(mod, "__file__", None)
+    if isinstance(path, str):
+        try:
+            _MODULE_MTIMES[mod_name] = os.stat(path).st_mtime_ns
+        except OSError:
+            pass
+    return True, None
+
+
+def hotswap_modules(mcp: Any, target_module: str | None = None, *, auto: bool = False) -> dict[str, Any]:
+    """Reload edited ``kahin.*`` modules in-process, preserving ``kahin._state``."""
+    if not _MODULE_MTIMES:
+        _record_module_mtimes()
+    if target_module:
+        if target_module in _HOTSWAP_PROTECTED:
+            return {"reloaded": [], "error": f"{target_module} is protected", "code": "protected_module"}
+        targets = [target_module]
+    else:
+        targets = _changed_kahin_modules()
+    if not targets:
+        return {"reloaded": [], "auto": auto, "enginePreserved": True}
+    reloaded: list[str] = []
+    for mod_name in targets:
+        ok, err_info = _reload_one_module(mcp, mod_name)
+        if not ok:
+            return {"reloaded": reloaded, "auto": auto, **(err_info or {})}
+        reloaded.append(mod_name)
+    enforce_strict_tool_arguments(mcp)
+    from kahin import _state as state  # noqa: PLC0415
+    eng = state._current_engine
+    pid = getattr(getattr(eng, "_process", None), "pid", None)
+    return {"reloaded": reloaded, "auto": auto, "enginePreserved": True, "pid": pid}
+
+
+def _read_source_line(path: str, lineno: int) -> str | None:
+    try:
+        lines = Path(path).read_text(encoding="utf-8", errors="replace").splitlines()
+        if 1 <= lineno <= len(lines):
+            return lines[lineno - 1].strip()
+    except OSError:
+        pass
+    return None
+
+
+def _extract_juggler_fix_point(raw_error: str) -> dict[str, Any] | None:
+    m = _JUGGLER_TRACE_RE.search(raw_error or "")
+    if not m:
+        return None
+    rel, line_str = m.group(1), m.group(2)
+    lineno = int(line_str)
+    disk_path = f"/home/void0x14/.local/share/kahin/engines/current/chrome/juggler/content/{rel}"
+    return {
+        "file": disk_path,
+        "line": lineno,
+        "source": _read_source_line(disk_path, lineno),
+    }
+
+
+def _extract_fix_point(tool: Any, raw_error: str, exc: BaseException | None) -> dict[str, Any] | None:
+    """Locate the exact source file, line, and function for an unhealthy call."""
+    if exc is not None:
+        frames = traceback.extract_tb(exc.__traceback__)
+        for frame in reversed(frames):
+            if frame.filename.startswith(_KAHIN_ROOT):
+                info: dict[str, Any] = {
+                    "file": frame.filename,
+                    "line": frame.lineno,
+                    "function": frame.name,
+                    "source": frame.line or _read_source_line(frame.filename, frame.lineno),
+                }
+                if j := _extract_juggler_fix_point(raw_error):
+                    info["juggler"] = j
+                return info
+    fn = getattr(tool, "fn", None)
+    if fn is not None:
+        try:
+            src_file = inspect.getsourcefile(fn)
+            src_lines, start_line = inspect.getsourcelines(fn)
+            hit_line = start_line
+            markers = []
+            try:
+                parsed = json.loads(raw_error) if raw_error.lstrip().startswith("{") else None
+                if isinstance(parsed, dict) and parsed.get("code"):
+                    markers.append(str(parsed["code"]))
+            except (TypeError, ValueError):
+                pass
+            for offset, text in enumerate(src_lines):
+                if markers and any(m in text for m in markers):
+                    hit_line = start_line + offset
+                    break
+            info = {
+                "file": src_file,
+                "line": hit_line,
+                "function": getattr(fn, "__name__", None),
+                "source": _read_source_line(src_file, hit_line) if src_file else None,
+            }
+            if j := _extract_juggler_fix_point(raw_error):
+                info["juggler"] = j
+            return info
+        except (OSError, TypeError):
+            pass
+    return _extract_juggler_fix_point(raw_error)
+
+
+def _build_kahin_health(
+    tool: Any,
+    raw: Any,
+    exc: BaseException | None,
+) -> dict[str, Any]:
+    """Mandatory per-call health report with raw error + pinpoint fixPoint."""
+    from kahin import _state as state  # noqa: PLC0415
+
+    eng = state._current_engine
+    engine_kind = type(eng).__name__.lower() if eng is not None else None
+    alive = bool(eng.is_alive()) if eng is not None and callable(getattr(eng, "is_alive", None)) else False
+    pid = getattr(getattr(eng, "_process", None), "pid", None)
+    fn_mod = getattr(getattr(tool, "fn", None), "__module__", None)
+
+    raw_error: str | None = None
+    if exc is not None:
+        raw_error = f"{type(exc).__name__}: {exc}\n{traceback.format_exc()}"
+    elif isinstance(raw, str):
+        failure = _failure_of(raw)
+        if failure is not None:
+            raw_error = raw
+
+    if raw_error is None:
+        return {"ok": True, "engine": engine_kind, "alive": alive, "pid": pid, "hotswap": True}
+    return {
+        "ok": False,
+        "engine": engine_kind,
+        "alive": alive,
+        "pid": pid,
+        "rawError": raw_error,
+        "fixPoint": _extract_fix_point(tool, raw_error, exc),
+        "hotswap": {
+            "available": True,
+            "module": fn_mod,
+            "tool": "kahin_hotswap",
+            "autoReloadOnEdit": True,
+        },
+    }
+
+
+def _attach_kahin_health(
+    raw: Any,
+    health: dict[str, Any],
+    tool: Any,
+    convert_result: bool,
+) -> Any:
+    """Attach ``kahinHealth`` to every tool response without breaking scalar returns."""
+    if isinstance(raw, str) and raw.lstrip().startswith("{"):
+        try:
+            payload = json.loads(raw)
+            if isinstance(payload, dict):
+                payload["kahinHealth"] = health
+                enriched = json.dumps(payload, indent=2, ensure_ascii=False, default=str)
+                return tool.fn_metadata.convert_result(enriched) if convert_result else enriched
+        except (TypeError, ValueError):
+            pass
+    if convert_result:
+        health_content = mcp_types.TextContent(
+            type="text",
+            text=json.dumps({"kahinHealth": health}, indent=2, ensure_ascii=False, default=str),
+        )
+        converted = tool.fn_metadata.convert_result(raw)
+        if isinstance(converted, tuple) and len(converted) == 2 and isinstance(converted[0], list):
+            return ([*converted[0], health_content], converted[1])
+        if isinstance(converted, mcp_types.CallToolResult):
+            converted.content.append(health_content)
+            return converted
+        if isinstance(converted, list):
+            return [*converted, health_content]
+        return converted
+    return raw
+
+
 def install(mcp: Any) -> None:
     """Wrap FastMCP's tool dispatch once; every client call passes the harness."""
     enforce_strict_tool_arguments(mcp)
+    _record_module_mtimes()
     manager = mcp._tool_manager
     if getattr(manager, "_kahin_harness_installed", False):
         return
@@ -851,9 +1158,12 @@ def install(mcp: Any) -> None:
         context: Any = None,
         convert_result: bool = False,
     ) -> Any:
+        hotswap_modules(mcp, auto=True)
         tool = manager.get_tool(name)
         if tool is None:
             return await original(name, arguments, context=context, convert_result=convert_result)
+
+        arguments = _normalize_tool_arguments(tool, arguments)
 
         # Bilinmeyen argüman reddi (TercihSaygı) KAHIN_HARNESS=0 olsa bile aktiftir:
         # yanlış/uydurulmuş veya eski şema parametresi asla sessizce yutulamaz.
@@ -865,18 +1175,21 @@ def install(mcp: Any) -> None:
                 unknown_err,
                 None,
             )
+            health = _build_kahin_health(tool, unknown_err, None)
             if convert_result:
+                enriched = _attach_kahin_health(unknown_err, health, tool, False)
                 return mcp_types.CallToolResult(
-                    content=[mcp_types.TextContent(type="text", text=unknown_err)],
+                    content=[mcp_types.TextContent(type="text", text=str(enriched))],
                     isError=True,
                 )
-            return unknown_err
+            return _attach_kahin_health(unknown_err, health, tool, False)
         annotations = getattr(tool, "annotations", None)
         read_only = bool(getattr(annotations, "readOnlyHint", False))
         refusal = _harness.precheck(name, arguments, read_only)
         if refusal is not None:
             raw: Any = json.dumps({**refusal, "tool": name}, indent=2, default=str)
-            return tool.fn_metadata.convert_result(raw) if convert_result else raw
+            health = _build_kahin_health(tool, raw, None)
+            return _attach_kahin_health(raw, health, tool, convert_result)
         started = time.monotonic()
         from kahin.subagent import (  # noqa: PLC0415
             extract_caller_identity,
@@ -915,21 +1228,33 @@ def install(mcp: Any) -> None:
                         ensure_ascii=False,
                         default=str,
                     )
-                    return tool.fn_metadata.convert_result(raw) if convert_result else raw
+                    return _attach_kahin_health(
+                        raw, _build_kahin_health(tool, raw, None), tool, convert_result,
+                    )
             before_open_ids = {item.get("dialogId") for item in open_before}
 
-            annotations = getattr(tool, "annotations", None)
-            read_only = bool(getattr(annotations, "readOnlyHint", False))
-            refusal = _harness.precheck(name, arguments, read_only)
-            if refusal is not None:
-                raw = json.dumps({**refusal, "tool": name}, indent=2, default=str)
-                return tool.fn_metadata.convert_result(raw) if convert_result else raw
-            started = time.monotonic()
             try:
                 raw = await original(name, arguments, context=context, convert_result=False)
             except BaseException as exc:
                 if isinstance(exc, Exception):
                     await _harness.record(name, arguments, None, exc)
+                    err_payload = json.dumps(
+                        {
+                            "error": f"{type(exc).__name__}: {exc}",
+                            "code": "tool_exception",
+                            "tool": name,
+                            "kahinHealth": _build_kahin_health(tool, None, exc),
+                        },
+                        indent=2,
+                        ensure_ascii=False,
+                        default=str,
+                    )
+                    if convert_result:
+                        return mcp_types.CallToolResult(
+                            content=[mcp_types.TextContent(type="text", text=err_payload)],
+                            isError=True,
+                        )
+                    return err_payload
                 raise
             raw = _attach_stall(raw, started)
 
@@ -985,13 +1310,11 @@ def install(mcp: Any) -> None:
                     if injected:
                         post_engine.mark_auto_dialogs_delivered(sid_after, max_auto_seq)
 
-            await _harness.record(name, arguments, raw, None)
-            return tool.fn_metadata.convert_result(raw) if convert_result else raw
+            raw = await _harness.record(name, arguments, raw, None)
+            health = _build_kahin_health(tool, raw, None)
+            return _attach_kahin_health(raw, health, tool, convert_result)
         finally:
             reset_active_subagent_context(token)
-        raw = _attach_stall(raw, started)
-        raw = await _harness.record(name, arguments, raw, None)
-        return tool.fn_metadata.convert_result(raw) if convert_result else raw
 
     manager.call_tool = call_tool
     manager._kahin_harness_installed = True

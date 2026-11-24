@@ -1438,8 +1438,9 @@ async def click(selector: str) -> str:
 
                 return await mirage_click(selector_value)
             await _auto_learn("Runtime", "click", {"selector": selector_value})
+            from kahin.locators import selector_js  # noqa: PLC0415
             expr = f"""(() => {{
-                const el = document.querySelector({_js_literal(selector_value)});
+                const el = {selector_js(selector_value)};
                 if (!el) return {{"error": "not found"}};
                 el.scrollIntoView({{block: "center"}});
                 el.click();
@@ -1484,10 +1485,11 @@ async def extract(selector: str | None = None, attribute: str | None = None) -> 
         "kahin_extract", selector=selector_value or "", attribute=attribute_value or "",
     ):
         try:
+            from kahin.locators import selector_js  # noqa: PLC0415
             if selector_value and attribute_value:
                 expr = (
                     "(() => {"
-                    f"const el = document.querySelector({_js_literal(selector_value)});"
+                    f"const el = {selector_js(selector_value)};"
                     "if (!el) return '';"
                     f"const name = {_js_literal(attribute_value)};"
                     "const type = String(el.getAttribute('type') || el.type || '').toLowerCase();"
@@ -1498,7 +1500,7 @@ async def extract(selector: str | None = None, attribute: str | None = None) -> 
             elif selector_value:
                 expr = (
                     "(() => {"
-                    f"const el = document.querySelector({_js_literal(selector_value)});"
+                    f"const el = {selector_js(selector_value)};"
                     f"return String(el?.textContent ?? '').trim().slice(0, {_MAX_EXTRACT_LENGTH});"
                     "})()"
                 )

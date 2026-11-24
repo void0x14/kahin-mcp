@@ -458,6 +458,8 @@ async def mirage_dom_action(
     if error:
         return error
     assert checked_action is not None
+    _action_aliases = {"fill": "type", "input": "type", "press": "click"}
+    checked_action = _action_aliases.get(checked_action.strip().lower(), checked_action.strip().lower())
     if checked_action not in {"click", "hover", "focus", "type", "scroll", "select"}:
         return _dump({
             "error": "unsupported_action",
@@ -546,29 +548,6 @@ async def mirage_dom_action(
                 if _is_error_response(up):
                     return up
                 result["up"] = orjson.loads(up)
-            try:
-                event_type = "mousemove" if checked_action == "hover" else "mousedown"
-                result["down"] = await engine.call("Page.dispatchMouseEvent", {
-                    "type": event_type,
-                    "button": 0,
-                    "x": value["x"],
-                    "y": value["y"],
-                    "modifiers": 0,
-                    "clickCount": 1,
-                    "buttons": 1 if checked_action == "click" else 0,
-                }, session_id=session_id)
-                if checked_action == "click":
-                    result["up"] = await engine.call("Page.dispatchMouseEvent", {
-                        "type": "mouseup",
-                        "button": 0,
-                        "x": value["x"],
-                        "y": value["y"],
-                        "modifiers": 0,
-                        "clickCount": 1,
-                        "buttons": 0,
-                    }, session_id=session_id)
-            except Exception as exc:  # noqa: BLE001 - return tool-level error
-                return _dump({"error": "DOM action dispatch failed", "detail": str(exc)})
         elif checked_action == "focus" and needs_end_key:
             from kahin.tools.pilot_mirage import _dispatch_named_key  # noqa: PLC0415
             end_err = await _dispatch_named_key("kahin_mirage_dom_action", "End", session_id)
@@ -581,10 +560,14 @@ async def mirage_dom_action(
                 clear_err = await _dispatch_named_key("kahin_mirage_dom_action", "Backspace", session_id)
                 if clear_err:
                     return clear_err
+                await asyncio.sleep(0.015)
+                await _call_page("action", {"nodeId": checked_node, "action": "focus"}, checked_frame, session_id)
             elif needs_end_key:
                 end_err = await _dispatch_named_key("kahin_mirage_dom_action", "End", session_id)
                 if end_err:
                     return end_err
+                await asyncio.sleep(0.015)
+                await _call_page("action", {"nodeId": checked_node, "action": "focus"}, checked_frame, session_id)
             try:
                 result["typed"] = await engine.call("Page.insertText", {"text": text}, session_id=session_id) if text else {}
                 result["cleared"] = needs_clear

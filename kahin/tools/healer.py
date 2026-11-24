@@ -6,7 +6,7 @@ import orjson
 
 from kahin._healer import get_tracker
 from kahin._mcp import mcp
-from kahin.harness import get_harness
+from kahin.harness import get_harness, hotswap_modules
 from kahin.tools._common import _RO, _RW
 
 _RESET_REASON_MIN = 10
@@ -35,3 +35,17 @@ async def operator_reset(reason: str) -> str:
             "code": "invalid_argument",
         }, option=orjson.OPT_INDENT_2).decode()
     return orjson.dumps(get_harness().operator_reset(reason.strip()), option=orjson.OPT_INDENT_2).decode()
+
+
+@mcp.tool(name="kahin_hotswap", annotations=_RW)
+async def hotswap(module: str | None = None) -> str:
+    """Reload modified ``kahin.*`` modules in-process without restarting the
+    server or losing the active browser engine/PID/tabs."""
+    if module is not None and (not isinstance(module, str) or not module.strip()):
+        return orjson.dumps({
+            "error": "module must be a non-empty string when provided",
+            "code": "invalid_argument",
+            "field": "module",
+        }, option=orjson.OPT_INDENT_2).decode()
+    result = hotswap_modules(mcp, target_module=module.strip() if module else None, auto=False)
+    return orjson.dumps(result, option=orjson.OPT_INDENT_2).decode()

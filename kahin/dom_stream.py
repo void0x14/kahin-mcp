@@ -216,9 +216,14 @@ DOM_STREAM_INIT_SCRIPT = r"""
     };
 
     const snapshot = (options = {}) => {
-      const selector = typeof options.selector === "string" ? options.selector : "";
-      const root = selector ? document.querySelector(selector) : document.documentElement;
-      if (!root) return {error: "not_found", selector, streamId, cursor: nextSeq, revision};
+      const rawSelector = typeof options.selector === "string" ? options.selector.trim() : "";
+      const selector = rawSelector.toLowerCase().startsWith("css=") ? rawSelector.slice(4).trim() : rawSelector;
+      let root = document.documentElement;
+      if (selector) {
+        try { root = document.querySelector(selector); }
+        catch (_) { return {error: "invalid_selector", selector: rawSelector, streamId, cursor: nextSeq, revision}; }
+      }
+      if (!root) return {error: "not_found", selector: rawSelector, streamId, cursor: nextSeq, revision};
       const maxNodes = clamp(options.maxNodes, 1, 5000, 800);
       const maxDepth = clamp(options.maxDepth, 1, 32, 12);
       const includeHidden = options.includeHidden === true;

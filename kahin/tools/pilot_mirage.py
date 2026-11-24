@@ -27,11 +27,18 @@ import orjson
 
 from kahin._mcp import mcp
 from kahin.actionability import wait_for_ready
-from kahin.locators import selector_all_js, selector_js
+from kahin.humanize import KeySpec, key_defaults as _key_defaults, resolve_key
+from kahin.locators import parse_locator, selector_all_js, selector_js
+from kahin.residual_self.fate import (
+    learn_flow_delta,
+    observe_reaction_js,
+    resolve_dynamic_flow,
+)
 from kahin.tools._common import (
     _DW,
     _RO,
     _RW,
+    _get_fate,
     _healer_ref,
     _mirage_call,
     _mirage_eval_result,
@@ -161,41 +168,12 @@ def _strict_int(
     return number, None
 
 
-_KEY_DEFAULTS: dict[str, tuple[str, int]] = {
-    "Enter": ("Enter", 13),
-    "Tab": ("Tab", 9),
-    "Escape": ("Escape", 27),
-    "Backspace": ("Backspace", 8),
-    "Delete": ("Delete", 46),
-    "ArrowUp": ("ArrowUp", 38),
-    "ArrowDown": ("ArrowDown", 40),
-    "ArrowLeft": ("ArrowLeft", 37),
-    "ArrowRight": ("ArrowRight", 39),
-    "Home": ("Home", 36),
-    "End": ("End", 35),
-    "PageUp": ("PageUp", 33),
-    "PageDown": ("PageDown", 34),
-    "Space": ("Space", 32),
-    " ": ("Space", 32),
-}
-
-
-def _key_defaults(key: str) -> tuple[str, int]:
-    """Return browser-native code/keyCode for common keys.
-
-    Juggler accepts the fields but does not infer them from ``key``. Sending
-    the old ``Unidentified``/0 defaults made Enter and arrows look like a
-    key event while failing to activate the page's real handlers.
-    """
-    if key in _KEY_DEFAULTS:
-        return _KEY_DEFAULTS[key]
-    if len(key) == 1:
-        upper = key.upper()
-        if "A" <= upper <= "Z":
-            return f"Key{upper}", ord(upper)
-        if "0" <= key <= "9":
-            return f"Digit{key}", ord(key)
-    return "Unidentified", 0
+def _parse_mouse_button(value: Any, *, tool: str, field: str = "button") -> tuple[int, str | None]:
+    if isinstance(value, str):
+        mapped = {"left": 0, "middle": 1, "right": 2, "0": 0, "1": 1, "2": 2}.get(value.strip().lower())
+        if mapped is not None:
+            return mapped, None
+    return _strict_int(value, tool=tool, field=field, minimum=0, maximum=2)
 
 
 def _is_error_response(raw: str) -> bool:
@@ -252,26 +230,108 @@ def _editable_prepare_js(clear: bool) -> str:
     return f"  const clear = {'true' if clear else 'false'};\n{_EDITABLE_PREPARE_BODY_JS}"
 
 
-async def _dispatch_named_key(tool: str, key: str, session_id: str) -> str | None:
-    """Send a real Juggler keydown+keyup pair (e.g. Backspace or End)."""
-    code, key_code = _key_defaults(key)
-    for event_type in ("keydown", "keyup"):
-        res = await _safe_mirage_call(
+async def _dispatch_key_spec(
+    tool: str,
+    spec: KeySpec,
+    session_id: str,
+) -> tuple[str, str, str | None]:
+    """Dispatch a resolved ``KeySpec`` (with optional modifier chord and
+    ``NS_ERROR_ILLEGAL_VALUE`` self-healing). Returns ``(down, up, err)``."""
+    held_mods: list[KeySpec] = []
+    try:
+        for mod_name in spec.modifiers:
+            mod_spec = resolve_key(mod_name)
+            mod_res = await _safe_mirage_call(
+                tool,
+                "Page.dispatchKeyEvent",
+                {
+                    "type": "keydown",
+                    "key": mod_spec.key,
+                    "keyCode": mod_spec.key_code,
+                    "location": mod_spec.location,
+                    "code": mod_spec.code,
+                    "repeat": False,
+                },
+                session_id=session_id,
+            )
+            if _is_error_response(mod_res):
+                return mod_res, "{}", mod_res
+            held_mods.append(mod_spec)
+
+        code = spec.code
+        key_code = spec.key_code
+        base_down: dict[str, Any] = {
+            "type": "keydown",
+            "key": spec.key,
+            "keyCode": key_code,
+            "location": spec.location,
+            "code": code,
+            "repeat": False,
+        }
+        if spec.text is not None:
+            base_down["text"] = spec.text
+
+        down = await _safe_mirage_call(
+            tool, "Page.dispatchKeyEvent", base_down, session_id=session_id,
+        )
+        if _is_error_response(down) and "NS_ERROR_ILLEGAL_VALUE" in down:
+            # Self-heal: retry with empty code and keyCode=0, which Firefox accepts
+            # for arbitrary Unicode/non-US keys.
+            code = ""
+            key_code = 0
+            retry_down = {**base_down, "code": "", "keyCode": 0}
+            down = await _safe_mirage_call(
+                tool, "Page.dispatchKeyEvent", retry_down, session_id=session_id,
+            )
+            if _is_error_response(down):
+                if spec.text:
+                    ins = await _safe_mirage_call(
+                        tool, "Page.insertText", {"text": spec.text}, session_id=session_id,
+                    )
+                    if not _is_error_response(ins):
+                        return ins, "{}", None
+                return down, "{}", down
+        elif _is_error_response(down):
+            return down, "{}", down
+
+        up = await _safe_mirage_call(
             tool,
             "Page.dispatchKeyEvent",
             {
-                "type": event_type,
-                "key": key,
+                "type": "keyup",
+                "key": spec.key,
                 "keyCode": key_code,
-                "location": 0,
+                "location": spec.location,
                 "code": code,
                 "repeat": False,
             },
             session_id=session_id,
         )
-        if _is_error_response(res):
-            return res
-    return None
+        if _is_error_response(up):
+            return down, up, up
+        return down, up, None
+    finally:
+        for mod_spec in reversed(held_mods):
+            await _safe_mirage_call(
+                tool,
+                "Page.dispatchKeyEvent",
+                {
+                    "type": "keyup",
+                    "key": mod_spec.key,
+                    "keyCode": mod_spec.key_code,
+                    "location": mod_spec.location,
+                    "code": mod_spec.code,
+                    "repeat": False,
+                },
+                session_id=session_id,
+            )
+
+
+async def _dispatch_named_key(tool: str, key: str, session_id: str) -> str | None:
+    """Send a real Juggler keydown+keyup pair (e.g. Backspace or End)."""
+    spec = resolve_key(key)
+    _, _, err = await _dispatch_key_spec(tool, spec, session_id)
+    return err
 
 
 async def _clear_active_element(
@@ -325,6 +385,213 @@ async def _clear_active_element(
     if err:
         return False, err
     return True, None
+
+
+_DEEP_ACTIVE_ELEMENT_JS = (
+    "const deepActive = () => {"
+    "  let a = document.activeElement;"
+    "  while (a) {"
+    "    const sr = a.shadowRootUnl || a.shadowRoot;"
+    "    if (sr && sr.activeElement) { a = sr.activeElement; continue; }"
+    "    if (a.tagName === 'IFRAME') {"
+    "      try { if (a.contentDocument && a.contentDocument.activeElement) { a = a.contentDocument.activeElement; continue; } } catch (_) {}"
+    "    }"
+    "    break;"
+    "  }"
+    "  return a;"
+    "};"
+)
+
+
+async def _focus_element_once(
+    tool: str,
+    selector: str,
+    frame_id: str | None,
+    session_id: str,
+    *,
+    clear: bool = False,
+) -> tuple[dict[str, Any], str | None]:
+    """Focus ``selector`` once and prepare caret/clear state."""
+    expr = (
+        "(() => {"
+        f"  const el = {selector_js(selector)};"
+        '  if (!el) return {"error": "not found", "code": "element_not_found"};'
+        f"{_editable_prepare_js(clear)}"
+        "  return {ready, hasDocFocus: Boolean(doc.hasFocus && doc.hasFocus()), beforeLength: before.length, beforePrefix: before.slice(0, 4096), password: inputType === 'password', needsClear, needsEndKey};"
+        "})()"
+    )
+    res = await _safe_mirage_eval_result(tool, expr, frame_id, session_id=session_id)
+    if isinstance(res, str):
+        return {}, res
+    if res.get("exceptionDetails"):
+        return {}, _json_error(
+            tool, "JavaScript evaluation failed", "javascript_error", exception=res["exceptionDetails"],
+        )
+    prep, has_val = _evaluate_value(res)
+    if not has_val or not isinstance(prep, dict):
+        return {}, _json_error(tool, "Browser returned an invalid focus result", "invalid_dom_result")
+    if prep.get("error"):
+        return {}, _json_error(tool, str(prep["error"]), str(prep.get("code") or "element_not_found"), selector=selector)
+    if not prep.get("ready") or not prep.get("hasDocFocus"):
+        pt = await _element_point(selector, frame_id, session_id=session_id, tool=tool)
+        if isinstance(pt, tuple):
+            px, py = pt
+            await _dispatch_mouse("mousedown", px, py, button=0, buttons=1, session_id=session_id)
+            await _dispatch_mouse("mouseup", px, py, button=0, buttons=0, session_id=session_id)
+    if prep.get("needsClear"):
+        err = await _dispatch_named_key(tool, "Backspace", session_id)
+        if err:
+            return prep, err
+    elif prep.get("needsEndKey"):
+        err = await _dispatch_named_key(tool, "End", session_id)
+        if err:
+            return prep, err
+    return prep, None
+
+
+async def _read_control_value(
+    tool: str,
+    selector: str | None,
+    frame_id: str | None,
+    session_id: str,
+) -> tuple[str | None, int | None, bool]:
+    """Read current value, length, and password flag from selector or active element."""
+    target = selector_js(selector) if selector else "null"
+    expr = (
+        "(() => {"
+        f"  {_DEEP_ACTIVE_ELEMENT_JS}"
+        f"  let el = {target};"
+        "  if (!el) el = deepActive();"
+        "  if (!el || el === document.body || el === document.documentElement) return null;"
+        "  const tag = String(el.tagName || '').toLowerCase();"
+        "  const type = String(el.getAttribute?.('type') || el.type || '').toLowerCase();"
+        "  const isPassword = tag === 'input' && type === 'password';"
+        "  let val = el.isContentEditable ? String(el.textContent || '') : el.value;"
+        "  if ((val === undefined || val === null || val === '') && el.wrappedJSObject) {"
+        "    try { const wv = el.wrappedJSObject.value; if (wv !== undefined && wv !== null) val = wv; } catch (_) {}"
+        "  }"
+        "  const text = val == null ? '' : String(val);"
+        f"  return {{value: isPassword ? '[redacted]' : text.slice(0, {_MAX_RETURNED_TEXT}), length: text.length, isPassword}};"
+        "})()"
+    )
+    res = await _safe_mirage_eval_result(tool, expr, frame_id, session_id=session_id)
+    if isinstance(res, str) or res.get("exceptionDetails"):
+        return None, None, False
+    parsed, has_val = _evaluate_value(res)
+    if not has_val or not isinstance(parsed, dict):
+        return None, None, False
+    val = parsed.get("value")
+    length = parsed.get("length")
+    return (
+        val if isinstance(val, str) else None,
+        length if isinstance(length, int) else None,
+        bool(parsed.get("isPassword")),
+    )
+
+
+async def _dispatch_text_keys(
+    tool: str,
+    text_value: str,
+    *,
+    clear: bool,
+    selector: str | None,
+    frame_id: str | None,
+    session_id: str,
+    cadence: list[float] | None = None,
+) -> tuple[dict[str, Any] | None, str | None]:
+    """Dispatch text via ``resolve_dynamic_flow`` + ``resolve_key`` (1:1 replay on learned sites)."""
+    normalized = text_value.replace("\r\n", "\n")
+    sel_expr = selector_js(selector) if selector else None
+    engine = _mirage_engine()
+    fate = _get_fate()
+    flow_ctx = await resolve_dynamic_flow(
+        engine, session_id, frame_id,
+        selector=selector, selector_expr=sel_expr, action_kind="key_text", fate=fate,
+    )
+
+    cleared = False
+    is_password = False
+    if selector:
+        prep, err = await _focus_element_once(tool, selector, frame_id, session_id, clear=clear)
+        if err:
+            return None, err
+        cleared = bool(prep.get("needsClear"))
+        is_password = bool(prep.get("password"))
+    elif clear:
+        cleared, clear_err = await _clear_active_element(tool, frame_id, session_id)
+        if clear_err:
+            return None, clear_err
+
+    flow = flow_ctx.get("flow") or {}
+    focus_beh = flow.get("focusBehavior") or {}
+    needs_refocus = bool(focus_beh.get("remountsOnKey") or focus_beh.get("dropsFocusOnKey"))
+    should_observe = flow_ctx.get("mode") in ("learned_full", "learned_delta", "delta")
+    if should_observe:
+        await _safe_mirage_eval_result(tool, observe_reaction_js("arm", sel_expr), frame_id, session_id=session_id)
+
+    total = len(normalized)
+    for index, ch in enumerate(normalized):
+        if selector and index > 0 and needs_refocus:
+            await _focus_element_once(tool, selector, frame_id, session_id, clear=False)
+        spec = resolve_key(ch)
+        _, _, key_err = await _dispatch_key_spec(tool, spec, session_id)
+        if key_err:
+            return None, key_err
+        if cadence is not None and index < total - 1 and index < len(cadence) and cadence[index] > 0:
+            await asyncio.sleep(cadence[index] / 1000.0)
+
+    if should_observe and flow_ctx.get("origin") and flow_ctx.get("flowKey"):
+        obs = await _safe_mirage_eval_result(tool, observe_reaction_js("collect", sel_expr), frame_id, session_id=session_id)
+        if isinstance(obs, dict):
+            reaction, has_r = _evaluate_value(obs)
+            if has_r and isinstance(reaction, dict):
+                fate.record_flow_reaction(
+                    str(flow_ctx["origin"]),
+                    str(flow_ctx.get("path") or "/"),
+                    str(flow_ctx["flowKey"]),
+                    reaction,
+                )
+
+    final_val, final_len, final_pw = await _read_control_value(tool, selector, frame_id, session_id)
+    # If a dynamic flow's 1:1 replay (or first run) drifted (partial text due to
+    # mid-typing React/Clerk re-render/blur), delta-update FateDB and re-run once
+    # with per-key refocus enabled.
+    if (
+        selector
+        and not is_password
+        and not final_pw
+        and flow_ctx.get("frameworks")
+        and final_val != normalized
+        and not needs_refocus
+    ):
+        if flow_ctx.get("origin") and flow_ctx.get("flowKey"):
+            fate.record_flow_reaction(
+                str(flow_ctx["origin"]),
+                str(flow_ctx.get("path") or "/"),
+                str(flow_ctx["flowKey"]),
+                {"remountsOnKey": True, "dropsFocusOnKey": True},
+            )
+        await _focus_element_once(tool, selector, frame_id, session_id, clear=True)
+        for index, ch in enumerate(normalized):
+            if index > 0:
+                await _focus_element_once(tool, selector, frame_id, session_id, clear=False)
+            spec = resolve_key(ch)
+            _, _, key_err = await _dispatch_key_spec(tool, spec, session_id)
+            if key_err:
+                return None, key_err
+            if cadence is not None and index < total - 1 and index < len(cadence) and cadence[index] > 0:
+                await asyncio.sleep(cadence[index] / 1000.0)
+        final_val, final_len, final_pw = await _read_control_value(tool, selector, frame_id, session_id)
+
+    return {
+        "typed_length": total,
+        "cleared": cleared,
+        "value": final_val,
+        "valueLength": final_len,
+        "isPassword": is_password or final_pw,
+        "flowMode": flow_ctx.get("mode"),
+        "frameworks": flow_ctx.get("frameworks") or [],
+    }, None
 
 
 def _ensure_json_response(raw: Any, tool: str) -> str:
@@ -1081,46 +1348,15 @@ async def mirage_type(
         if capture_error:
             return capture_error
         assert session_id is not None
-        expr = (
-            "(() => {"
-            f"  const el = {selector_js(selector_value)};"
-            '  if (!el) return {"error": "not found", "code": "element_not_found"};'
-            f"{_editable_prepare_js(clear)}"
-            "  return {ready, beforeLength: before.length, beforePrefix: before.slice(0, 4096), password: inputType === 'password', needsClear, needsEndKey};"
-            "})()"
+        flow_ctx = await resolve_dynamic_flow(
+            _mirage_engine(), session_id, frame_id,
+            selector=selector_value, selector_expr=selector_js(selector_value),
+            action_kind="type", fate=_get_fate(),
         )
-        result = await _safe_mirage_eval_result(
-            "kahin_mirage_type", expr, frame_id, session_id=session_id,
-        )
-        if isinstance(result, str):
-            return result
-        if result.get("exceptionDetails"):
-            return _json_error(
-                "kahin_mirage_type",
-                "JavaScript evaluation failed",
-                "javascript_error",
-                exception=result["exceptionDetails"],
-            )
-        focused, has_value = _evaluate_value(result)
-        if not has_value:
-            return _json_error("kahin_mirage_type", "Browser returned an invalid focus result", "invalid_dom_result")
-        if isinstance(focused, dict) and focused.get("error"):
-            return _json_error(
-                "kahin_mirage_type", str(focused["error"]), str(focused.get("code") or "element_not_found"),
-                selector=selector_value,
-            )
-        if not isinstance(focused, dict) or focused.get("ready") is not True:
-            return _json_error("kahin_mirage_type", "element could not be focused", "element_not_actionable")
+        focused, err = await _focus_element_once("kahin_mirage_type", selector_value, frame_id, session_id, clear=clear)
+        if err:
+            return err
         needs_clear = bool(focused.get("needsClear"))
-        needs_end = bool(focused.get("needsEndKey"))
-        if needs_clear:
-            clear_err = await _dispatch_named_key("kahin_mirage_type", "Backspace", session_id)
-            if clear_err:
-                return clear_err
-        elif needs_end:
-            end_err = await _dispatch_named_key("kahin_mirage_type", "End", session_id)
-            if end_err:
-                return end_err
         if text_value:
             native = await _safe_mirage_call(
                 "kahin_mirage_type", "Page.insertText", {"text": text_value}, session_id=session_id,
@@ -1130,21 +1366,23 @@ async def mirage_type(
             native_value = orjson.loads(native)
         else:
             native_value = {}
+        verify_expr = (
+            "(() => {"
+            f"  const el = {selector_js(selector_value)};"
+            "  if (!el) return {error: 'not found'};"
+            "  const value = el.isContentEditable ? String(el.textContent || '') : String(el.value || '');"
+            f"  const beforeLength = {focused.get('beforeLength', 0)};"
+            f"  const beforePrefix = {_q(str(focused.get('beforePrefix', '')))};"
+            f"  const expectedText = {_q(text_value or '')};"
+            "  const maxLen = typeof el.maxLength === 'number' && el.maxLength > 0 ? el.maxLength : -1;"
+            "  const matchesText = value === expectedText || (maxLen > 0 && value === expectedText.slice(0, maxLen));"
+            "  const isPw = String(el.tagName || '').toLowerCase() === 'input' && String(el.type || '').toLowerCase() === 'password';"
+            f"  return {{afterLength: value.length, value: isPw ? '[redacted]' : value.slice(0, {_MAX_RETURNED_TEXT}), changed: value.length !== beforeLength || value.slice(0, 4096) !== beforePrefix, matchesText}};"
+            "})()"
+        )
         verify = await _safe_mirage_eval_result(
             "kahin_mirage_type",
-            (
-                "(() => {"
-                f"  const el = {selector_js(selector_value)};"
-                "  if (!el) return {error: 'not found'};"
-                "  const value = el.isContentEditable ? String(el.textContent || '') : String(el.value || '');"
-                f"  const beforeLength = {focused.get('beforeLength', 0)};"
-                f"  const beforePrefix = {_q(str(focused.get('beforePrefix', '')))};"
-                f"  const expectedText = {_q(text_value or '')};"
-                "  const maxLen = typeof el.maxLength === 'number' && el.maxLength > 0 ? el.maxLength : -1;"
-                "  const matchesText = value === expectedText || (maxLen > 0 && value === expectedText.slice(0, maxLen));"
-                "  return {afterLength: value.length, changed: value.length !== beforeLength || value.slice(0, 4096) !== beforePrefix, matchesText};"
-                "})()"
-            ),
+            verify_expr,
             frame_id,
             session_id=session_id,
         )
@@ -1153,6 +1391,37 @@ async def mirage_type(
         verified, verified_value = _evaluate_value(verify)
         if not verified_value or not isinstance(verified, dict):
             return _json_error("kahin_mirage_type", "could not verify inserted text", "invalid_dom_result")
+        if text_value and (
+            verified.get("afterLength", 0) == 0
+            or (verified.get("changed") is not True and verified.get("matchesText") is not True)
+        ):
+            # Dynamic site rejected/swallowed insertText: trigger delta learn & use key dispatch.
+            if flow_ctx.get("origin") and flow_ctx.get("flowKey"):
+                await learn_flow_delta(
+                    _mirage_engine(), session_id, frame_id,
+                    origin=str(flow_ctx["origin"]), path=str(flow_ctx.get("path") or "/"),
+                    flow_key=str(flow_ctx["flowKey"]), selector_expr=selector_js(selector_value),
+                    probe=flow_ctx.get("probe") or {}, action_kind="key_text", fate=_get_fate(),
+                )
+            _, fallback_err = await _dispatch_text_keys(
+                "kahin_mirage_type",
+                text_value,
+                clear=clear,
+                selector=selector_value,
+                frame_id=frame_id,
+                session_id=session_id,
+                cadence=None,
+            )
+            if fallback_err:
+                return fallback_err
+            verify = await _safe_mirage_eval_result(
+                "kahin_mirage_type", verify_expr, frame_id, session_id=session_id,
+            )
+            if isinstance(verify, str):
+                return verify
+            verified, verified_value = _evaluate_value(verify)
+            if not verified_value or not isinstance(verified, dict):
+                return _json_error("kahin_mirage_type", "could not verify inserted text", "invalid_dom_result")
         if clear and not text_value and verified.get("afterLength", 0) > 0:
             return _json_error(
                 "kahin_mirage_type", "browser did not clear the editable element", "input_not_changed",
@@ -1171,7 +1440,10 @@ async def mirage_type(
             "selector": selector_value,
             "cleared": needs_clear,
             "changed": bool(verified.get("changed")),
+            "value": verified.get("value"),
             "valueLength": verified.get("afterLength"),
+            "flowMode": flow_ctx.get("mode"),
+            "frameworks": flow_ctx.get("frameworks") or [],
             "result": native_value,
         }
         if return_snapshot:
@@ -1194,7 +1466,7 @@ async def mirage_get_text(selector: str, frame_id: str | None = None) -> str:
     async with _healer_ref.safe("kahin_mirage_get_text", selector=selector_value[:80], frame_id=frame_id):
         expr = (
             "(() => {"
-            f"  const el = document.querySelector({_q(selector_value)});"
+            f"  const el = {selector_js(selector_value)};"
             f"  return el ? (el.textContent || '').trim().slice(0, {_MAX_RETURNED_TEXT}) : null;"
             "})()"
         )
@@ -1222,7 +1494,7 @@ async def mirage_get_attribute(selector: str, name: str, frame_id: str | None = 
     ):
         expr = (
             "(() => {"
-            f"  const el = document.querySelector({_q(selector_value)});"
+            f"  const el = {selector_js(selector_value)};"
             "  if (!el) return null;"
             f"  const name = {_q(name_value)};"
             "  const type = String(el.getAttribute('type') || el.type || '').toLowerCase();"
@@ -1260,7 +1532,7 @@ async def mirage_set_attribute(selector: str, name: str, value: str, frame_id: s
     ):
         expr = (
             "(() => {"
-            f"  const el = document.querySelector({_q(selector_value)});"
+            f"  const el = {selector_js(selector_value)};"
             '  if (!el) return {"error": "not found"};'
             f"  el.setAttribute({_q(name_value)}, {_q(value_value or '')});"
             '  return "set";'
@@ -1402,7 +1674,7 @@ async def mirage_get_html(selector: str | None = None, frame_id: str | None = No
         if selector_value:
             expr = (
                 "(() => {"
-                f"  const el = document.querySelector({_q(selector_value)});"
+                f"  const el = {selector_js(selector_value)};"
                 "  if (!el) return null;"
                 "  const copy = el.cloneNode(true);"
                 "  if (String(copy.getAttribute('type') || '').toLowerCase() === 'password') copy.removeAttribute('value');"
@@ -1514,7 +1786,17 @@ async def mirage_wait_selector(
     if not selector_value:
         return _json_error("kahin_mirage_wait_selector", "selector must not be empty", "invalid_argument", field="selector")
     timeout_value = _bounded_float(timeout, minimum=0.0, maximum=_MAX_WAIT_TIMEOUT, default=10.0)
-    if state not in _WAIT_STATES:
+    state_aliases = {
+        "present": "attached",
+        "exists": "attached",
+        "dom": "attached",
+        "shown": "visible",
+        "displayed": "visible",
+        "clickable": "enabled",
+        "interactive": "enabled",
+    }
+    norm_state = state_aliases.get(str(state).strip().lower(), str(state).strip().lower())
+    if norm_state not in _WAIT_STATES:
         return _json_error(
             "kahin_mirage_wait_selector",
             f"state must be one of {_WAIT_STATES}",
@@ -1522,6 +1804,7 @@ async def mirage_wait_selector(
             field="state",
             received=state,
         )
+    state = norm_state
     async with _healer_ref.safe(
         "kahin_mirage_wait_selector",
         selector=selector_value[:80], timeout=timeout_value, state=state, frame_id=frame_id,
@@ -1541,8 +1824,10 @@ async def mirage_wait_selector(
 
 @mcp.tool(name="kahin_mirage_get_value", annotations=_RO)
 async def mirage_get_value(selector: str, frame_id: str | None = None) -> str:
-    """Mirage: value of an input/select/textarea (or null when missing).
-    frame_id: target an iframe (kahin_mirage_frame_tree); main frame default."""
+    """Mirage: value of an input/select/textarea/contenteditable (or null when missing).
+    Supports all locator engines (css=/text=/role=/xpath=/nth=/>>), shadow DOM
+    (open & closed), React/Clerk Xray value getters, and multi-match visible/focused
+    preference. frame_id: target an iframe (kahin_mirage_frame_tree); main frame default."""
     selector_value, error = _text_arg(
         selector, tool="kahin_mirage_get_value", field="selector", maximum=_MAX_SELECTOR_LENGTH,
     )
@@ -1551,13 +1836,79 @@ async def mirage_get_value(selector: str, frame_id: str | None = None) -> str:
     if not selector_value:
         return _json_error("kahin_mirage_get_value", "selector must not be empty", "invalid_argument", field="selector")
     async with _healer_ref.safe("kahin_mirage_get_value", selector=selector_value[:80], frame_id=frame_id):
+        try:
+            locs = parse_locator(selector_value)
+        except ValueError as exc:
+            return _json_error("kahin_mirage_get_value", str(exc), "invalid_argument", field="selector")
+        if locs[-1].engine == "index":
+            candidates_js = f"(() => {{ const el = {selector_js(selector_value)}; return el ? [el] : []; }})()"
+        else:
+            candidates_js = selector_all_js(selector_value)
         expr = (
             "(() => {"
-            f"  const el = document.querySelector({_q(selector_value)});"
-            "  if (!el) return null;"
-            "  const type = String(el.getAttribute('type') || el.type || '').toLowerCase();"
-            "  if (type === 'password') return '[redacted]';"
-            f"  const value = el.value; return value == null ? null : String(value).slice(0, {_MAX_RETURNED_TEXT});"
+            f"  {_DEEP_ACTIVE_ELEMENT_JS}"
+            "  const active = deepActive();"
+            f"  const candidates = {candidates_js};"
+            "  if (!candidates || !candidates.length) return null;"
+            "  const readControl = (node) => {"
+            "    if (!node) return {has: false, val: null, pw: false};"
+            "    const tag = String(node.tagName || '').toLowerCase();"
+            "    const type = String((node.getAttribute && node.getAttribute('type')) || node.type || '').toLowerCase();"
+            "    if (type === 'password') return {has: true, val: '[redacted]', pw: true};"
+            "    if (node.isContentEditable) {"
+            "      return {has: true, val: String(node.textContent ?? ''), pw: false};"
+            "    }"
+            "    let v = node.value;"
+            "    if ((v === undefined || v === null || v === '') && node.wrappedJSObject) {"
+            "      try {"
+            "        const w = node.wrappedJSObject;"
+            "        const wv = w.value;"
+            "        if (wv !== undefined && wv !== null && wv !== '') v = wv;"
+            "        else {"
+            "          const pk = Object.keys(w).find(k => k.startsWith('__reactProps'));"
+            "          if (pk && w[pk] && w[pk].value !== undefined && w[pk].value !== null) v = w[pk].value;"
+            "        }"
+            "      } catch (_) {}"
+            "    }"
+            "    if (v !== undefined && v !== null) return {has: true, val: String(v), pw: false};"
+            "    if (tag === 'input' || tag === 'textarea' || tag === 'select') return {has: true, val: '', pw: false};"
+            "    return {has: false, val: null, pw: false};"
+            "  };"
+            "  const findInnerControl = (node) => {"
+            "    const q = (root) => root && root.querySelectorAll ? Array.from(root.querySelectorAll('input,textarea,select,[contenteditable]')) : [];"
+            "    let inner = q(node);"
+            "    if (!inner.length) { const sr = node.shadowRootUnl || node.shadowRoot; if (sr) inner = q(sr); }"
+            "    return inner.length === 1 ? inner[0] : null;"
+            "  };"
+            "  const readNode = (node) => {"
+            "    const direct = readControl(node);"
+            "    if (direct.has) return direct;"
+            "    const inner = findInnerControl(node);"
+            "    if (inner) return readControl(inner);"
+            "    return {has: false, val: null, pw: false};"
+            "  };"
+            "  const isVisible = (node) => {"
+            "    if (!node || !node.getBoundingClientRect) return false;"
+            "    const r = node.getBoundingClientRect();"
+            "    const cs = getComputedStyle(node);"
+            "    return r.width > 0 && r.height > 0 && cs.display !== 'none' && cs.visibility !== 'hidden';"
+            "  };"
+            "  let chosen = candidates[0];"
+            "  if (candidates.length > 1) {"
+            "    const activeMatch = candidates.find(c => c === active || (c.contains && c.contains(active)));"
+            "    if (activeMatch) {"
+            "      chosen = activeMatch;"
+            "    } else {"
+            "      const firstInfo = readNode(chosen);"
+            "      if (!isVisible(chosen) || firstInfo.val === '' || firstInfo.val === null) {"
+            "        const better = candidates.find(c => isVisible(c) && readNode(c).val);"
+            "        if (better) chosen = better;"
+            "        else { const vis = candidates.find(isVisible); if (vis) chosen = vis; }"
+            "      }"
+            "    }"
+            "  }"
+            "  const info = readNode(chosen);"
+            f"  return info.val == null ? null : String(info.val).slice(0, {_MAX_RETURNED_TEXT});"
             "})()"
         )
         return await _safe_mirage_evaluate("kahin_mirage_get_value", expr, frame_id)
@@ -1598,7 +1949,7 @@ async def mirage_mouse_click(x: float, y: float, button: int = 0) -> str:
     y_value, error = _strict_float(y, tool=tool, field="y", minimum=0.0, maximum=_MAX_COORDINATE)
     if error:
         return error
-    button_value, error = _strict_int(button, tool=tool, field="button", minimum=0, maximum=2)
+    button_value, error = _parse_mouse_button(button, tool=tool, field="button")
     if error:
         return error
     session_id, capture_error = await _capture_page_session(tool)
@@ -1647,7 +1998,7 @@ async def mirage_mouse_down(x: float, y: float, button: int = 0) -> str:
     y_value, error = _strict_float(y, tool=tool, field="y", minimum=0.0, maximum=_MAX_COORDINATE)
     if error:
         return error
-    button_value, error = _strict_int(button, tool=tool, field="button", minimum=0, maximum=2)
+    button_value, error = _parse_mouse_button(button, tool=tool, field="button")
     if error:
         return error
     session_id, capture_error = await _capture_page_session(tool)
@@ -1668,7 +2019,7 @@ async def mirage_mouse_up(x: float, y: float, button: int = 0) -> str:
     y_value, error = _strict_float(y, tool=tool, field="y", minimum=0.0, maximum=_MAX_COORDINATE)
     if error:
         return error
-    button_value, error = _strict_int(button, tool=tool, field="button", minimum=0, maximum=2)
+    button_value, error = _parse_mouse_button(button, tool=tool, field="button")
     if error:
         return error
     session_id, capture_error = await _capture_page_session(tool)
@@ -1681,117 +2032,142 @@ async def mirage_mouse_up(x: float, y: float, button: int = 0) -> str:
 
 @mcp.tool(name="kahin_mirage_key_press", annotations=_RW)
 async def mirage_key_press(
-    key: str, code: str = "Unidentified", key_code: int = 0, text: str | None = None,
+    key: str,
+    code: str | None = None,
+    key_code: int | None = None,
+    text: str | None = None,
+    selector: str | None = None,
+    frame_id: str | None = None,
 ) -> str:
-    """Mirage: press one key (dispatchKeyEvent keyDown+keyUp; repeat is the
-    REQUIRED protocol bool and is always False here)."""
-    key_value, error = _text_arg(
-        key, tool="kahin_mirage_key_press", field="key", maximum=128,
-    )
+    """Mirage: press one key or modifier chord (e.g. ``Enter``, ``-``, ``@``,
+    ``Control+a``, ``Shift+Tab``) via Juggler ``Page.dispatchKeyEvent``.
+    Missing, ``Unidentified``, or invalid ``code``/``key_code`` are resolved
+    automatically. Optional ``selector`` focuses the target element first."""
+    tool = "kahin_mirage_key_press"
+    key_value, error = _text_arg(key, tool=tool, field="key", maximum=128)
     if error:
         return error
-    code_value, error = _text_arg(
-        code, tool="kahin_mirage_key_press", field="code", maximum=128,
-    )
+    assert key_value is not None
+    code_value, error = _text_arg(code, tool=tool, field="code", maximum=128, allow_none=True)
     if error:
         return error
     text_value, error = _text_arg(
-        text, tool="kahin_mirage_key_press", field="text", maximum=_MAX_INPUT_TEXT_LENGTH, allow_none=True,
+        text, tool=tool, field="text", maximum=_MAX_INPUT_TEXT_LENGTH, allow_none=True,
     )
     if error:
         return error
-    default_code, default_key_code = _key_defaults(key_value)
-    key_code_value, error = _strict_int(
-        key_code,
-        tool="kahin_mirage_key_press",
-        field="key_code",
-        minimum=0,
-        maximum=65_535,
+    selector_value, error = _text_arg(
+        selector, tool=tool, field="selector", maximum=_MAX_SELECTOR_LENGTH, allow_none=True,
     )
     if error:
         return error
-    # The public default is ``key_code=0``.  _bounded_int intentionally keeps
-    # an explicitly supplied zero, so comparing against the inferred default
-    # would leave Enter/arrows as Unidentified (13 != 0, etc.).  Infer both
-    # fields only when the caller left the protocol defaults untouched; a
-    # caller-provided code/keyCode pair remains authoritative.
-    if code_value == "Unidentified" and key_code == 0:
-        code_value = default_code
-        key_code_value = default_key_code
+    if selector_value is not None and not selector_value:
+        return _json_error(tool, "selector must not be empty when provided", "invalid_argument", field="selector")
+    if frame_err := _validate_frame_id(frame_id, tool):
+        return frame_err
+    if key_code is None:
+        key_code_arg: int | None = None
+    else:
+        key_code_arg, error = _strict_int(key_code, tool=tool, field="key_code", minimum=0, maximum=65_535)
+        if error:
+            return error
+
+    spec = resolve_key(
+        key_value,
+        code=code_value,
+        key_code=key_code_arg,
+        text=text_value,
+    )
     async with _healer_ref.safe(
-        "kahin_mirage_key_press",
-        key=key_value[:40], code=code_value[:40], key_code=key_code_value,
-        text_length=len(text_value or ""),
+        tool,
+        key=spec.key[:40],
+        code=spec.code[:40],
+        key_code=spec.key_code,
+        text_length=len(spec.text or ""),
+        selector=selector_value[:80] if selector_value else None,
+        frame_id=frame_id,
     ):
-        session_id, capture_error = await _capture_page_session("kahin_mirage_key_press")
+        session_id, capture_error = await _capture_page_session(tool)
         if capture_error:
             return capture_error
         assert session_id is not None
-        base: dict[str, Any] = {
-            # Page.dispatchKeyEvent is Juggler-native here. Its event type is
-            # lowercase (the CDP Input adapter performs this mapping only
-            # for raw execute_cdp calls), so do not send CDP's keyDown token
-            # directly through the Mirage helper.
-            "type": "keydown", "key": key_value, "keyCode": key_code_value,
-            "location": 0, "code": code_value, "repeat": False,
+        if selector_value:
+            _, focus_err = await _focus_element_once("kahin_mirage_key_press", selector_value, frame_id, session_id, clear=False)
+            if focus_err:
+                return focus_err
+        down, up, key_err = await _dispatch_key_spec(tool, spec, session_id)
+        if key_err:
+            return key_err
+        payload: dict[str, Any] = {
+            "key": spec.key,
+            "code": spec.code,
+            "keyCode": spec.key_code,
+            "keyDown": down,
+            "keyUp": up,
         }
-        if text_value is not None:
-            base["text"] = text_value
-        down = await _safe_mirage_call(
-            "kahin_mirage_key_press", "Page.dispatchKeyEvent", base, session_id=session_id,
-        )
-        if _is_error_response(down):
-            return down
-        up = await _safe_mirage_call("kahin_mirage_key_press", "Page.dispatchKeyEvent", {
-            "type": "keyup", "key": key_value, "keyCode": key_code_value,
-            "location": 0, "code": code_value, "repeat": False,
-        }, session_id=session_id)
-        if _is_error_response(up):
-            return up
-        return orjson.dumps({"key": key_value, "keyDown": down, "keyUp": up}, option=orjson.OPT_INDENT_2).decode()
+        if spec.modifiers:
+            payload["modifiers"] = list(spec.modifiers)
+        if selector_value:
+            payload["selector"] = selector_value
+        return orjson.dumps(payload, option=orjson.OPT_INDENT_2).decode()
 
 
-async def mirage_key_text_fast(text: str, *, clear: bool = False, frame_id: str | None = None) -> str:
-    """Internal fast path for ``kahin_mirage_key_text``: type text one
-    character at a time via dispatchKeyEvent (keydown with text + keyup per
-    char, repeat=False) with no cadence delays. Uses Juggler's accepted
-    lowercase event types and browser-native codes from ``_key_defaults``
-    (verified live: CDP casing such as ``keyDown`` is rejected by Juggler)."""
+async def mirage_key_text_fast(
+    text: str,
+    *,
+    clear: bool = False,
+    selector: str | None = None,
+    frame_id: str | None = None,
+) -> str:
+    """Internal fast path for ``kahin_mirage_key_text`` (``delay_ms=0``): type
+    text one character at a time with full punctuation/Unicode resolution,
+    Clerk-proof refocus guards, and verified return state."""
+    tool = "kahin_mirage_key_text_fast"
     text_value, error = _text_arg(
-        text, tool="kahin_mirage_key_text_fast", field="text", maximum=_MAX_KEY_TEXT_LENGTH,
+        text, tool=tool, field="text", maximum=_MAX_KEY_TEXT_LENGTH,
     )
     if error:
         return error
+    assert text_value is not None
+    selector_value, error = _text_arg(
+        selector, tool=tool, field="selector", maximum=_MAX_SELECTOR_LENGTH, allow_none=True,
+    )
+    if error:
+        return error
+    if selector_value is not None and not selector_value:
+        return _json_error(tool, "selector must not be empty when provided", "invalid_argument", field="selector")
     if not isinstance(clear, bool):
-        return _json_error("kahin_mirage_key_text_fast", "clear must be a boolean", "invalid_argument", field="clear")
-    async with _healer_ref.safe("kahin_mirage_key_text_fast", text_length=len(text_value or ""), clear=clear):
-        session_id, capture_error = await _capture_page_session("kahin_mirage_key_text_fast")
+        return _json_error(tool, "clear must be a boolean", "invalid_argument", field="clear")
+    if frame_err := _validate_frame_id(frame_id, tool):
+        return frame_err
+    async with _healer_ref.safe(
+        tool, text_length=len(text_value or ""), clear=clear,
+        selector=selector_value[:80] if selector_value else None, frame_id=frame_id,
+    ):
+        session_id, capture_error = await _capture_page_session(tool)
         if capture_error:
             return capture_error
         assert session_id is not None
-        cleared = False
-        if clear:
-            cleared, clear_err = await _clear_active_element("kahin_mirage_key_text_fast", frame_id, session_id)
-            if clear_err:
-                return clear_err
-        results: list[dict[str, Any]] = []
-        for ch in text_value:
-            code, key_code = _key_defaults(ch)
-            key_code = _bounded_int(key_code, minimum=0, maximum=65_535, default=0)
-            down = await _safe_mirage_call("kahin_mirage_key_text_fast", "Page.dispatchKeyEvent", {
-                "type": "keydown", "key": ch, "keyCode": key_code,
-                "location": 0, "code": code, "repeat": False, "text": ch,
-            }, session_id=session_id)
-            if _is_error_response(down):
-                return down
-            up = await _safe_mirage_call("kahin_mirage_key_text_fast", "Page.dispatchKeyEvent", {
-                "type": "keyup", "key": ch, "keyCode": key_code,
-                "location": 0, "code": code, "repeat": False,
-            }, session_id=session_id)
-            if _is_error_response(up):
-                return up
-            results.append({"char": ch, "keyDown": down, "keyUp": up})
-        return orjson.dumps({"typed": len(text_value), "cleared": cleared, "chars": results}, option=orjson.OPT_INDENT_2).decode()
+        outcome, type_err = await _dispatch_text_keys(
+            tool,
+            text_value,
+            clear=clear,
+            selector=selector_value,
+            frame_id=frame_id,
+            session_id=session_id,
+            cadence=None,
+        )
+        if type_err:
+            return type_err
+        assert outcome is not None
+        return orjson.dumps({
+            "typed": outcome["typed_length"],
+            "cleared": outcome["cleared"],
+            "value": outcome["value"],
+            "valueLength": outcome["valueLength"],
+            "flowMode": outcome["flowMode"],
+            "frameworks": outcome["frameworks"],
+        }, option=orjson.OPT_INDENT_2).decode()
 
 
 @mcp.tool(name="kahin_mirage_scroll", annotations=_RW)

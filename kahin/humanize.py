@@ -25,6 +25,7 @@ capped. No generator can emit unbounded output.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 import math
 import random
 
@@ -168,8 +169,10 @@ def bezier_trajectory(
                 back = (i - settle_from) / max(1, count - 1 - settle_from)
                 s = distance + over_px * (1.0 - _ease_in_out_sine(back))
 
-        sx = x0 + ux * s + px * lateral
-        sy = y0 + uy * s + py * lateral
+        sx = max(0.0, x0 + ux * s + px * lateral)
+        sy = max(0.0, y0 + uy * s + py * lateral)
+        if sx == 0.0 and sy == 0.0 and (x0 > 0.0 or y0 > 0.0 or x1 > 0.0 or y1 > 0.0):
+            sx, sy = 1.0, 1.0
         points.append((round(sx, 2), round(sy, 2)))
 
     points[0] = (float(x0), float(y0))
@@ -231,3 +234,235 @@ def typing_cadence(
         delay = base + rng.uniform(-jitter, jitter) + extra
         delays.append(round(min(max(delay, 5.0), base + jitter), 1))
     return delays
+
+
+# --- Canonical keyboard resolution (Juggler-safe, zero Unidentified) ------
+
+_PUNCTUATION_CODES: dict[str, tuple[str, int]] = {
+    "`": ("Backquote", 192), "~": ("Backquote", 192),
+    "-": ("Minus", 189), "_": ("Minus", 189),
+    "=": ("Equal", 187), "+": ("Equal", 187),
+    "[": ("BracketLeft", 219), "{": ("BracketLeft", 219),
+    "]": ("BracketRight", 221), "}": ("BracketRight", 221),
+    "\\": ("Backslash", 220), "|": ("Backslash", 220),
+    ";": ("Semicolon", 186), ":": ("Semicolon", 186),
+    "'": ("Quote", 222), '"': ("Quote", 222),
+    ",": ("Comma", 188), "<": ("Comma", 188),
+    ".": ("Period", 190), ">": ("Period", 190),
+    "/": ("Slash", 191), "?": ("Slash", 191),
+    "!": ("Digit1", 49), "@": ("Digit2", 50), "#": ("Digit3", 51),
+    "$": ("Digit4", 52), "%": ("Digit5", 53), "^": ("Digit6", 54),
+    "&": ("Digit7", 55), "*": ("Digit8", 56), "(": ("Digit9", 57),
+    ")": ("Digit0", 48), " ": ("Space", 32),
+}
+
+_NAMED_KEYS: dict[str, tuple[str, str, int, int]] = {
+    "Enter": ("Enter", "Enter", 13, 0),
+    "Tab": ("Tab", "Tab", 9, 0),
+    "Escape": ("Escape", "Escape", 27, 0),
+    "Backspace": ("Backspace", "Backspace", 8, 0),
+    "Delete": ("Delete", "Delete", 46, 0),
+    "Insert": ("Insert", "Insert", 45, 0),
+    "ArrowUp": ("ArrowUp", "ArrowUp", 38, 0),
+    "ArrowDown": ("ArrowDown", "ArrowDown", 40, 0),
+    "ArrowLeft": ("ArrowLeft", "ArrowLeft", 37, 0),
+    "ArrowRight": ("ArrowRight", "ArrowRight", 39, 0),
+    "Home": ("Home", "Home", 36, 0),
+    "End": ("End", "End", 35, 0),
+    "PageUp": ("PageUp", "PageUp", 33, 0),
+    "PageDown": ("PageDown", "PageDown", 34, 0),
+    "CapsLock": ("CapsLock", "CapsLock", 20, 0),
+    "NumLock": ("NumLock", "NumLock", 144, 0),
+    "ScrollLock": ("ScrollLock", "ScrollLock", 145, 0),
+    "PrintScreen": ("PrintScreen", "PrintScreen", 44, 0),
+    "Pause": ("Pause", "Pause", 19, 0),
+    "ContextMenu": ("ContextMenu", "ContextMenu", 93, 0),
+    "Clear": ("Clear", "Clear", 12, 0),
+    "Help": ("Help", "Help", 47, 0),
+    "Space": (" ", "Space", 32, 0),
+    "Shift": ("Shift", "ShiftLeft", 16, 1),
+    "ShiftLeft": ("Shift", "ShiftLeft", 16, 1),
+    "ShiftRight": ("Shift", "ShiftRight", 16, 2),
+    "Control": ("Control", "ControlLeft", 17, 1),
+    "ControlLeft": ("Control", "ControlLeft", 17, 1),
+    "ControlRight": ("Control", "ControlRight", 17, 2),
+    "Alt": ("Alt", "AltLeft", 18, 1),
+    "AltLeft": ("Alt", "AltLeft", 18, 1),
+    "AltRight": ("Alt", "AltRight", 18, 2),
+    "AltGraph": ("AltGraph", "AltRight", 18, 2),
+    "Meta": ("Meta", "MetaLeft", 91, 1),
+    "MetaLeft": ("Meta", "MetaLeft", 91, 1),
+    "MetaRight": ("Meta", "MetaRight", 92, 2),
+    "NumpadMultiply": ("*", "NumpadMultiply", 106, 3),
+    "NumpadAdd": ("+", "NumpadAdd", 107, 3),
+    "NumpadSubtract": ("-", "NumpadSubtract", 109, 3),
+    "NumpadDecimal": (".", "NumpadDecimal", 110, 3),
+    "NumpadDivide": ("/", "NumpadDivide", 111, 3),
+    "NumpadEnter": ("Enter", "NumpadEnter", 13, 3),
+}
+for _fn in range(1, 25):
+    _NAMED_KEYS[f"F{_fn}"] = (f"F{_fn}", f"F{_fn}", 111 + _fn, 0)
+for _nd in range(10):
+    _NAMED_KEYS[f"Numpad{_nd}"] = (str(_nd), f"Numpad{_nd}", 96 + _nd, 3)
+
+_MULTI_ALIASES: dict[str, str] = {
+    "enter": "Enter", "return": "Enter", "cr": "Enter", "tab": "Tab",
+    "esc": "Escape", "escape": "Escape", "bs": "Backspace", "back": "Backspace",
+    "backspace": "Backspace", "del": "Delete", "delete": "Delete",
+    "ins": "Insert", "insert": "Insert", "space": "Space", "spacebar": "Space",
+    "up": "ArrowUp", "arrowup": "ArrowUp", "down": "ArrowDown", "arrowdown": "ArrowDown",
+    "left": "ArrowLeft", "arrowleft": "ArrowLeft", "right": "ArrowRight", "arrowright": "ArrowRight",
+    "home": "Home", "end": "End", "pgup": "PageUp", "pageup": "PageUp",
+    "pgdn": "PageDown", "pgdown": "PageDown", "pagedown": "PageDown",
+    "capslock": "CapsLock", "numlock": "NumLock", "scrolllock": "ScrollLock",
+    "printscreen": "PrintScreen", "prtsc": "PrintScreen", "pause": "Pause",
+    "contextmenu": "ContextMenu", "clear": "Clear", "help": "Help",
+    "ctrl": "Control", "control": "Control", "controlleft": "ControlLeft", "controlright": "ControlRight",
+    "shift": "Shift", "shiftleft": "ShiftLeft", "shiftright": "ShiftRight",
+    "alt": "Alt", "opt": "Alt", "option": "Alt", "altleft": "AltLeft", "altright": "AltRight",
+    "altgr": "AltGraph", "altgraph": "AltGraph",
+    "meta": "Meta", "cmd": "Meta", "command": "Meta", "super": "Meta", "win": "Meta", "os": "Meta",
+    "metaleft": "MetaLeft", "metaright": "MetaRight",
+    "numpadmultiply": "NumpadMultiply", "numpadadd": "NumpadAdd",
+    "numpadsubtract": "NumpadSubtract", "numpaddecimal": "NumpadDecimal",
+    "numpaddivide": "NumpadDivide", "numpadenter": "NumpadEnter",
+}
+for _fn in range(1, 25):
+    _MULTI_ALIASES[f"f{_fn}"] = f"F{_fn}"
+for _nd in range(10):
+    _MULTI_ALIASES[f"numpad{_nd}"] = f"Numpad{_nd}"
+
+_MODIFIER_ALIASES: dict[str, str] = {
+    k: v for k, v in _MULTI_ALIASES.items()
+    if v.startswith(("Control", "Shift", "Alt", "Meta"))
+}
+_VALID_DOM_CODES: set[str] = (
+    {f"Key{chr(c)}" for c in range(ord("A"), ord("Z") + 1)}
+    | {f"Digit{d}" for d in range(10)}
+    | {code for code, _ in _PUNCTUATION_CODES.values()}
+    | {entry[1] for entry in _NAMED_KEYS.values()}
+)
+_VALID_DOM_CODES_LOWER: dict[str, str] = {c.lower(): c for c in _VALID_DOM_CODES}
+_UNSPECIFIED_CODES = frozenset({"", "unidentified", "undefined", "null", "none"})
+
+
+@dataclass(frozen=True)
+class KeySpec:
+    """Resolved Juggler ``Page.dispatchKeyEvent`` specification."""
+
+    key: str
+    code: str
+    key_code: int
+    location: int = 0
+    text: str | None = None
+    modifiers: tuple[str, ...] = ()
+
+
+def parse_key_chord(key: str) -> tuple[tuple[str, ...], str]:
+    """Split a chord like ``Control+a`` into ``(modifiers, base_key)``."""
+    if not key or key == "+" or "+" not in key:
+        return (), key
+    parts = key.split("+")
+    mods: list[str] = []
+    idx = 0
+    while idx < len(parts) - 1:
+        canonical = _MODIFIER_ALIASES.get(parts[idx].strip().lower())
+        if canonical is None:
+            break
+        if canonical not in mods:
+            mods.append(canonical)
+        idx += 1
+    if not mods:
+        return (), key
+    rest = "+".join(parts[idx:]) or "+"
+    return tuple(mods), rest
+
+
+def _normalize_base_key(raw_key: str) -> str:
+    if raw_key in ("\n", "\r"):
+        return "Enter"
+    if raw_key == "\t":
+        return "Tab"
+    if len(raw_key) == 1:
+        return raw_key
+    stripped = raw_key.strip()
+    if stripped in ("\n", "\r"):
+        return "Enter"
+    if stripped == "\t":
+        return "Tab"
+    return _MULTI_ALIASES.get(stripped.lower(), stripped or raw_key)
+
+
+def _lookup_key_meta(norm_key: str) -> tuple[str, str, int, int]:
+    if norm_key in _NAMED_KEYS:
+        return _NAMED_KEYS[norm_key]
+    if norm_key in _PUNCTUATION_CODES:
+        code, kc = _PUNCTUATION_CODES[norm_key]
+        return norm_key, code, kc, 0
+    if len(norm_key) == 1:
+        upper = norm_key.upper()
+        if "A" <= upper <= "Z":
+            return norm_key, f"Key{upper}", ord(upper), 0
+        if "0" <= norm_key <= "9":
+            return norm_key, f"Digit{norm_key}", ord(norm_key), 0
+    return norm_key, "", 0, 0
+
+
+def key_defaults(key: str) -> tuple[str, int]:
+    """Return browser-native ``(code, keyCode)``; unknown/Unicode uses ``("", 0)``."""
+    _, base = parse_key_chord(key)
+    _, code, key_code, _ = _lookup_key_meta(_normalize_base_key(base))
+    return code, key_code
+
+
+def _coerce_key_code(value: int | str | float | None) -> int:
+    if value is None or isinstance(value, bool):
+        return 0
+    try:
+        return max(0, min(65_535, int(float(value))))
+    except (TypeError, ValueError, OverflowError):
+        return 0
+
+
+def resolve_key(
+    key: str,
+    *,
+    code: str | None = None,
+    key_code: int | str | float | None = None,
+    text: str | None = None,
+    location: int | None = None,
+) -> KeySpec:
+    """Resolve a key or chord into a safe ``KeySpec`` without ``Unidentified``."""
+    modifiers, base = parse_key_chord(key)
+    resolved_key, default_code, default_kc, default_loc = _lookup_key_meta(_normalize_base_key(base))
+
+    raw_code = (code or "").strip() if isinstance(code, str) else ""
+    if raw_code.lower() in _UNSPECIFIED_CODES:
+        resolved_code = default_code
+    elif raw_code in _VALID_DOM_CODES:
+        resolved_code = raw_code
+    elif raw_code.lower() in _VALID_DOM_CODES_LOWER:
+        resolved_code = _VALID_DOM_CODES_LOWER[raw_code.lower()]
+    else:
+        resolved_code = default_code
+
+    coerced_kc = _coerce_key_code(key_code)
+    resolved_kc = coerced_kc if coerced_kc > 0 else default_kc
+    resolved_loc = default_loc if (location is None or isinstance(location, bool)) else max(0, min(3, int(location)))
+
+    has_cmd_mod = any(not m.startswith("Shift") for m in modifiers)
+    if text is not None:
+        resolved_text: str | None = text
+    elif len(resolved_key) == 1 and ord(resolved_key) >= 32 and not has_cmd_mod:
+        resolved_text = resolved_key
+    else:
+        resolved_text = None
+
+    return KeySpec(
+        key=resolved_key,
+        code=resolved_code,
+        key_code=resolved_kc,
+        location=resolved_loc,
+        text=resolved_text,
+        modifiers=modifiers,
+    )

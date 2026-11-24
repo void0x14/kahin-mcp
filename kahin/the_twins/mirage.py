@@ -3037,25 +3037,47 @@ class Mirage(BrowserEngine):
             await self.call("Page.insertText", {"text": text}, session_id=session_id)
             return {}
         if command == "dispatchKeyEvent":
+            from kahin.humanize import resolve_key  # noqa: PLC0415
+
+            raw_type = params.get("type")
             type_map = {
                 "keyDown": "keydown",
+                "keydown": "keydown",
                 "keyUp": "keyup",
-                "rawKeyDown": "rawkeydown",
+                "keyup": "keyup",
+                "rawKeyDown": "keydown",
+                "rawkeydown": "keydown",
                 "char": "char",
             }
-            key_type = type_map.get(params.get("type"))
+            key_type = type_map.get(raw_type)
             if key_type is None:
-                raise RuntimeError(f"unknown Input.dispatchKeyEvent type: {params.get('type')}")
+                raise RuntimeError(f"unknown Input.dispatchKeyEvent type: {raw_type}")
+            if key_type == "char":
+                char_text = params.get("text")
+                if isinstance(char_text, str) and char_text:
+                    await self.call("Page.insertText", {"text": char_text}, session_id=session_id)
+                    return {}
+                key_type = "keydown"
+            raw_key = str(params.get("key") or params.get("text") or "")
+            raw_kc = params.get("windowsVirtualKeyCode", params.get("keyCode"))
+            raw_text = None if raw_type in ("rawKeyDown", "rawkeydown", "keyUp", "keyup") else params.get("text")
+            spec = resolve_key(
+                raw_key,
+                code=params.get("code"),
+                key_code=raw_kc,
+                text=raw_text,
+                location=params.get("location"),
+            )
             mapped: dict[str, Any] = {
                 "type": key_type,
-                "key": str(params.get("key", "")),
-                "keyCode": int(params.get("windowsVirtualKeyCode", params.get("keyCode", 0)) or 0),
-                "location": int(params.get("location", 0) or 0),
-                "code": str(params.get("code", "Unidentified")),
+                "key": spec.key,
+                "keyCode": spec.key_code,
+                "location": spec.location,
+                "code": spec.code,
                 "repeat": bool(params.get("autoRepeat", params.get("repeat", False))),
             }
-            if params.get("text") is not None:
-                mapped["text"] = params["text"]
+            if key_type == "keydown" and spec.text is not None:
+                mapped["text"] = spec.text
             await self.call("Page.dispatchKeyEvent", mapped, session_id=session_id)
             return {}
         if command == "dispatchMouseEvent":

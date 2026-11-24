@@ -40,19 +40,18 @@ from kahin.tools.pilot_mirage import (
     _bounded_float,
     _bounded_int,
     _capture_page_session,
-    _clear_active_element,
     _dispatch_mouse,
+    _dispatch_text_keys,
     _frame_alive_live,
     _frame_context_changed,
     _frame_context_id,
     _frame_nav_seq,
     _is_error_response,
     _json_error,
-    _key_defaults,
-    _safe_mirage_call,
     _safe_mirage_eval_result,
     _strict_float,
     _text_arg,
+    _validate_frame_id,
     get_last_mouse_position,
     mirage_key_text_fast,
 )
@@ -170,21 +169,14 @@ async def mirage_mouse_trajectory(
             jitter=jitter_value, seed=seed, entry_dir=entry_dir,
         )
         _remember_direction(points)
-        if points and points[0] == (start_x, start_y):
-            next_point = next((point for point in points[1:] if point != points[0]), None)
-            if next_point is None:
-                # A same-coordinate trajectory has no real movement to send;
-                # avoid the Juggler no-op dispatch that wedges the input pipe.
-                points = []
-            else:
-                # The generator deliberately includes its origin. Replace
-                # that no-op with a midpoint toward the first real point so
-                # the public step count remains intact without dispatching a
-                # duplicate coordinate.
-                points[0] = (
-                    (start_x + next_point[0]) / 2,
-                    (start_y + next_point[1]) / 2,
-                )
+        if points:
+            deduped: list[tuple[float, float]] = []
+            prev_pt = (start_x, start_y)
+            for pt in points:
+                if pt != prev_pt:
+                    deduped.append(pt)
+                    prev_pt = pt
+            points = deduped
         delays = step_delays(len(points), base_ms=delay_value, jitter_ms=delay_jitter, seed=seed)
         for index, (px, py) in enumerate(points):
             move = await _dispatch_mouse("mousemove", px, py, button=0, buttons=0, session_id=session_id)
@@ -207,6 +199,7 @@ async def mirage_click_humanized(
     click_jitter_ms: float = 20.0,
     seed: int | None = None,
     timeout: float = 10.0,
+    return_snapshot: bool = False,
     frame_id: str | None = None,
 ) -> str:
     """Mirage: humanized click — actionability wait, one continuous
@@ -214,6 +207,7 @@ async def mirage_click_humanized(
     steps, momentum from the previous movement, tapered wobble), then
     real mousedown, a jittered press delay, and mouseup. The DOM click
     fires exactly like mirage_click's.
+    ``return_snapshot`` appends a fresh ``kahin_mirage_snapshot`` to the result.
     Returns {clicked, moved, from, to, press_delay_ms, points:[...]}.
     ``steps=0`` auto-adapts to the distance."""
     selector_value, error = _text_arg(
@@ -260,8 +254,16 @@ async def mirage_click_humanized(
         )
         _remember_direction(points)
         travel_delays = step_delays(len(points), base_ms=4.0, jitter_ms=2.0, seed=seed)
+        last_pos = (start_x, start_y)
         for index, (px, py) in enumerate(points):
             if index == len(points) - 1:
+                if (px, py) != last_pos:
+                    if _frame_context_changed(frame_id, initial_ctx, session_id) or _frame_nav_seq(frame_id, session_id) != initial_nav:
+                        return _json_error("kahin_mirage_click_humanized", "target frame detached or navigated during click", "frame_detached", frame_id=frame_id)
+                    move = await _dispatch_mouse("mousemove", px, py, button=0, buttons=0, session_id=session_id)
+                    if _is_error_response(move):
+                        return move
+                    last_pos = (px, py)
                 if not await _frame_alive_live(frame_id, initial_ctx, session_id, initial_nav_seq=initial_nav):
                     return _json_error("kahin_mirage_click_humanized", "target frame detached or navigated during click", "frame_detached", frame_id=frame_id)
                 down = await _dispatch_mouse("mousedown", px, py, button=0, buttons=1, session_id=session_id)
@@ -270,9 +272,11 @@ async def mirage_click_humanized(
             else:
                 if _frame_context_changed(frame_id, initial_ctx, session_id) or _frame_nav_seq(frame_id, session_id) != initial_nav:
                     return _json_error("kahin_mirage_click_humanized", "target frame detached or navigated during click", "frame_detached", frame_id=frame_id)
-                move = await _dispatch_mouse("mousemove", px, py, button=0, buttons=0, session_id=session_id)
-                if _is_error_response(move):
-                    return move
+                if (px, py) != last_pos:
+                    move = await _dispatch_mouse("mousemove", px, py, button=0, buttons=0, session_id=session_id)
+                    if _is_error_response(move):
+                        return move
+                    last_pos = (px, py)
                 await asyncio.sleep(travel_delays[index] / 1000.0)
         await asyncio.sleep(jittered_delay(delay_value, delay_jitter, seed=seed) / 1000.0)
         if not await _frame_alive_live(frame_id, initial_ctx, session_id, initial_nav_seq=initial_nav):
@@ -280,12 +284,16 @@ async def mirage_click_humanized(
         up = await _dispatch_mouse("mouseup", target_x, target_y, button=0, buttons=0, session_id=session_id)
         if _is_error_response(up):
             return up
-        return orjson.dumps({
+        payload = {
             "clicked": selector_value, "moved": len(points),
             "from": [start_x, start_y], "to": [target_x, target_y],
             "press_delay_ms": delay_value,
             "points": [[p[0], p[1]] for p in points],
-        }, option=orjson.OPT_INDENT_2).decode()
+        }
+        if return_snapshot:
+            from kahin.tools.agent_mirage import _snapshot_for_session  # noqa: PLC0415
+            payload["snapshot"] = orjson.loads(await _snapshot_for_session(session_id, max_tokens=1500, frame_id=frame_id))
+        return orjson.dumps(payload, option=orjson.OPT_INDENT_2).decode()
 
 
 _OVERLAY_CLEAR_JS = r"""
@@ -424,59 +432,74 @@ async def mirage_key_text(
     delay_ms: float = 45.0,
     jitter_ms: float = 25.0,
     seed: int | None = None,
+    selector: str | None = None,
     frame_id: str | None = None,
     clear: bool = False,
 ) -> str:
     """Mirage: type text with a humanized per-character cadence. Each char
-    is dispatched as real keydown/keyup pairs (Juggler lowercase types,
-    browser-native codes via _key_defaults) separated by jittered delays.
-    delay_ms=0 disables the cadence and falls back to the fast path; the
-    text lands in the currently focused element (``clear=True`` clears an
-    already-focused editable element first; use mirage_focus/mirage_type for
-    selector-driven typing). Returns {typed, cleared, cadence}."""
+    is dispatched as real keydown/keyup pairs (with full punctuation/Unicode
+    resolution and Clerk-proof focus/caret recovery between keystrokes)
+    separated by jittered delays. ``delay_ms=0`` disables the cadence and
+    uses the fast path. Optional ``selector`` focuses and guards the target
+    element; otherwise the currently focused or last-clicked/focused element
+    is used. Returns ``{typed, cleared, value, valueLength, refocusCount,
+    retriedChars, cadence}``."""
+    tool = "kahin_mirage_key_text"
     text_value, error = _text_arg(
-        text, tool="kahin_mirage_key_text", field="text", maximum=_MAX_KEY_TEXT_LENGTH,
+        text, tool=tool, field="text", maximum=_MAX_KEY_TEXT_LENGTH,
     )
     if error:
         return error
+    assert text_value is not None
+    selector_value, error = _text_arg(
+        selector, tool=tool, field="selector", maximum=_MAX_SELECTOR_LENGTH, allow_none=True,
+    )
+    if error:
+        return error
+    if selector_value is not None and not selector_value:
+        return _json_error(tool, "selector must not be empty when provided", "invalid_argument", field="selector")
     if not isinstance(clear, bool):
-        return _json_error("kahin_mirage_key_text", "clear must be a boolean", "invalid_argument", field="clear")
+        return _json_error(tool, "clear must be a boolean", "invalid_argument", field="clear")
+    if frame_err := _validate_frame_id(frame_id, tool):
+        return frame_err
     base = _bounded_float(delay_ms, minimum=0.0, maximum=500.0, default=45.0)
     jitter = _bounded_float(jitter_ms, minimum=0.0, maximum=200.0, default=25.0)
+    normalized = text_value.replace("\r\n", "\n")
     async with _healer_ref.safe(
-        "kahin_mirage_key_text", text=text_value[:80],
-        delay_ms=base, jitter_ms=jitter, seed=seed, frame_id=frame_id, clear=clear,
+        tool, text=normalized[:80], delay_ms=base, jitter_ms=jitter, seed=seed,
+        selector=selector_value[:80] if selector_value else None, frame_id=frame_id, clear=clear,
     ):
         if base == 0.0:
-            return await mirage_key_text_fast(text_value, clear=clear, frame_id=frame_id)
-        session_id, capture_error = await _capture_page_session("kahin_mirage_key_text")
+            return await mirage_key_text_fast(
+                normalized, clear=clear, selector=selector_value, frame_id=frame_id,
+            )
+        session_id, capture_error = await _capture_page_session(tool)
         if capture_error:
             return capture_error
         assert session_id is not None
-        cleared = False
-        if clear:
-            cleared, clear_err = await _clear_active_element("kahin_mirage_key_text", frame_id, session_id)
-            if clear_err:
-                return clear_err
-        cadence = typing_cadence(len(text_value), base_ms=base, jitter_ms=jitter, seed=seed)
-        for index, char in enumerate(text_value):
-            code, key_code = _key_defaults(char)
-            key_code = _bounded_int(key_code, minimum=0, maximum=65_535, default=0)
-            down = await _safe_mirage_call("kahin_mirage_key_text", "Page.dispatchKeyEvent", {
-                "type": "keydown", "key": char, "keyCode": key_code,
-                "location": 0, "code": code, "repeat": False, "text": char,
-            }, session_id=session_id)
-            if _is_error_response(down):
-                return down
-            up = await _safe_mirage_call("kahin_mirage_key_text", "Page.dispatchKeyEvent", {
-                "type": "keyup", "key": char, "keyCode": key_code,
-                "location": 0, "code": code, "repeat": False,
-            }, session_id=session_id)
-            if _is_error_response(up):
-                return up
-            if cadence[index] > 0:
-                await asyncio.sleep(cadence[index] / 1000.0)
-        return orjson.dumps({"typed": text_value, "cleared": cleared, "cadence": cadence}, option=orjson.OPT_INDENT_2).decode()
+        cadence = typing_cadence(len(normalized), base_ms=base, jitter_ms=jitter, seed=seed)
+        outcome, type_err = await _dispatch_text_keys(
+            tool,
+            normalized,
+            clear=clear,
+            selector=selector_value,
+            frame_id=frame_id,
+            session_id=session_id,
+            cadence=cadence,
+        )
+        if type_err:
+            return type_err
+        assert outcome is not None
+        is_pw = bool(outcome.get("isPassword"))
+        return orjson.dumps({
+            "typed": "[redacted]" if is_pw else normalized,
+            "cleared": outcome["cleared"],
+            "value": outcome["value"],
+            "valueLength": outcome["valueLength"],
+            "flowMode": outcome["flowMode"],
+            "frameworks": outcome["frameworks"],
+            "cadence": cadence,
+        }, option=orjson.OPT_INDENT_2).decode()
 
 
 @mcp.tool(name="kahin_identity_pin", annotations=_RW)

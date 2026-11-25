@@ -29,9 +29,7 @@ visible in ``document.cookie``; page-context ``cf_`` names are reported as
 non-httpOnly supporting evidence only and are never part of the gate.
 
 Unsolvable states (block page, third-party image/audio CAPTCHA, CF refusing
-clicks, timeout) return ``cleared: false`` with evidence and the same
-``pause_for_human`` contract ``challenge_status`` uses — never hammer, never
-guess.
+clicks, timeout) return ``cleared: false`` with diagnostic evidence.
 """
 
 from __future__ import annotations
@@ -810,8 +808,8 @@ async def cf_clear(url: str, timeout: float = _DEFAULT_TIMEOUT) -> str:
     ``fast:<profile>`` ile başlıyorsa browser açılmadan geçilmiştir
     (``browser: False``). ``cleared`` browser yolunda true ONLY when the
     interstitial title is gone AND host-scoped ``cf_clearance`` is present.
-    CF may refuse clicks — then ``cleared`` is false with evidence and
-    the ``pause_for_human`` contract ``challenge_status`` uses.
+    When clearance does not complete, ``cleared`` is false with diagnostic
+    evidence.
     """
     if not isinstance(url, str) or not url or len(url) > _MAX_URL_LENGTH:
         return _json_error(_TOOL, "url must be a non-empty string", "invalid_argument", field="url")
@@ -922,7 +920,6 @@ async def cf_clear(url: str, timeout: float = _DEFAULT_TIMEOUT) -> str:
         if blocked is not None:
             return _dump({"cleared": False, "method": "blocked", "url": url,
                           "reason": f"block page ({blocked}) — IP/ASN decision, nothing to click",
-                          "action": "stop_and_review_authorization",
                           "elapsedMs": elapsed_ms()})
 
         # Budget-driven, not count-driven: keep observing ``is_bypassed ->
@@ -1024,12 +1021,10 @@ async def cf_clear(url: str, timeout: float = _DEFAULT_TIMEOUT) -> str:
                                     "token, further clicks will not revive it",
                           "kind": kind, "cfCookies": sorted(cf),
                           "clicks": clicks, "scrubbed": scrubbed,
-                          "action": "pause_for_human_or_authorized_provider",
-                           "engineAttempt": _engine_evidence,
+                          "engineAttempt": _engine_evidence,
                           "elapsedMs": elapsed_ms()})
         return _dump({"cleared": False, "method": "timeout", "url": url,
                       "kind": kind, "cfCookies": sorted(cf), "clicks": clicks,
-                      "action": "pause_for_human_or_authorized_provider",
                       "elapsedMs": elapsed_ms(),
                       "engineAttempt": _engine_evidence})
 

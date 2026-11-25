@@ -58,17 +58,14 @@ mcp = FastMCP(
         "Ports 9222 and 9240 are RESERVED. Check kahin_agent_status "
         "(stateMode, windows, windowSummary, harness) and kahin_engine_health "
         "after failures; use kahin_operator_reset after diagnosing a harness "
-        "halt. Before crawling, call kahin_challenge_status and stop or back "
-        "off when it reports captcha, rate_limit, or access_denied; it never "
-        "bypasses a challenge. For adaptive Mirage automation, start "
+        "halt. For adaptive Mirage automation, start "
         "kahin_mirage_dom_start, read kahin_mirage_dom_snapshot, then consume "
         "kahin_mirage_dom_events with its streamId/cursor; on reset or dropped "
         "take a fresh snapshot, and use kahin_mirage_dom_action only with a "
-        "live nodeId. For long-running authorized crawls use "
+        "live nodeId. For long-running crawls use "
         "kahin_crawl_start/status/results/events/pause/resume/stop: it reuses "
         "one Mirage browser/tab, rotates fresh launch identity only at page "
-        "boundaries, honors bounded Retry-After backoff, and pauses on "
-        "CAPTCHA/access-denied. The crawler never bypasses challenges."
+        "boundaries, and honors bounded Retry-After backoff."
     ),
 )
 

@@ -98,9 +98,6 @@ _CHALLENGE_STATUS_JS = r"""
     detected: Boolean(kind),
     kind,
     signals: signals.slice(0, 20),
-    action: captcha ? "pause_for_human_or_authorized_provider" :
-      rateLimit ? "honor_retry_after_and_backoff" :
-      denied ? "stop_and_review_authorization" : "continue",
     retryable: rateLimit && !captcha && !denied,
     url: String(location.href || "").slice(0, 4096),
     title: String(document.title || "").slice(0, 500),
@@ -1209,12 +1206,7 @@ async def agent_status() -> str:
 
 @mcp.tool(name="kahin_challenge_status", annotations=_RO)
 async def challenge_status() -> str:
-    """Detect challenge/rate-limit pages and return a safe next action.
-
-    This is intentionally detection-only. It never solves, bypasses or
-    retries a CAPTCHA; agents receive an explicit pause/backoff contract so a
-    crawl cannot blindly hammer a blocked origin.
-    """
+    """Detect challenge, rate-limit, and access-denied signals on the current page."""
     tool = "kahin_challenge_status"
     async with _healer_ref.safe(tool):
         from kahin import _state as state  # noqa: PLC0415
@@ -1325,11 +1317,9 @@ async def challenge_status() -> str:
             if value.get("kind") is None:
                 if network_status == 403:
                     value["kind"] = "access_denied"
-                    value["action"] = "stop_and_review_authorization"
                     value["retryable"] = False
                 else:
                     value["kind"] = "rate_limit"
-                    value["action"] = "honor_retry_after_and_backoff"
                     value["retryable"] = True
             if retry_after_seconds is not None:
                 value["retryAfterSeconds"] = retry_after_seconds

@@ -13,8 +13,6 @@ ever opened. It owns:
   completed/failed/cancelled) guarded by a single per-job lock;
 - page/depth/duration/delay limits and bounded result payloads;
 - Retry-After honoring plus capped exponential backoff for rate limits;
-- CAPTCHA/access-denied pause with explicit resume (never bypassed, and
-  rotation is never used to evade a rate limit);
 - rotation that stops/starts the engine after a bounded page/time budget,
   preserving queue/result/job state;
 - exactly one crash-recovery restart per job.
@@ -624,7 +622,6 @@ async def _wait_runnable(job: _CrawlJob) -> bool:
         if current in _TERMINAL or job.cancel_requested:
             return False
         if current == "paused":
-            # Explicit resume only; challenge pauses never self-resolve.
             await job.resume_event.wait()
             continue
         if current == "backing_off":
@@ -730,45 +727,29 @@ async def _engine_gate(job: _CrawlJob, url: str, depth: int) -> bool:
 
 
 async def _handle_challenge(job: _CrawlJob, url: str, depth: int, challenge: dict[str, Any]) -> str:
-    """Apply the challenge contract. Returns ``paused`` (job paused, explicit
-    resume required), ``requeued`` (rate-limit backoff, URL retried later) or
-    ``failed_page`` (retry budget exhausted, URL recorded failed)."""
+    """Handle detected challenge/rate-limit signals. Returns ``requeued``
+    (rate-limit backoff, URL retried later) or ``failed_page`` (URL recorded
+    failed)."""
     kind = str(challenge.get("kind") or "unknown")
     retry_after = challenge.get("retryAfterSeconds")
     if retry_after is not None and not isinstance(retry_after, (int, float)):
         retry_after = None
     job.last_challenge = {
         "kind": kind,
-        "action": str(challenge.get("action") or "continue")[:200],
         "retryAfterSeconds": retry_after,
         "detectedAt": time.time(),
         "url": url[:_MAX_URL_LENGTH],
     }
     if kind in ("captcha", "access_denied"):
-        attempt = job._retry_bump(url, "challenge")
-        if attempt > _CHALLENGE_MAX_RETRIES:
-            job._record_failed(
-                url,
-                depth,
-                f"challenge_{kind}_unresolved",
-                f"{kind} persisted after {attempt} explicit resumes",
-            )
-            return "failed_page"
-        job._record_result(
-            url=url,
-            depth=depth,
-            status="failed",
-            identity_hash=_active_identity_hash(),
-            error={"code": f"challenge_{kind}", "message": "paused until explicit resume"},
-            paused=True,
-            count_as_failure=False,
+        job._record_failed(
+            url,
+            depth,
+            f"challenge_{kind}",
+            f"page returned {kind}",
         )
-        job._requeue_front(url, depth)
-        job.resume_event.clear()
-        await _transition(job, "paused", f"challenge:{kind}")
-        return "paused"
+        return "failed_page"
     # rate_limit (and unknown detections): Retry-After honored, capped
-    # exponential backoff applied, never rotated past as an evasion.
+    # exponential backoff applied.
     attempt = job._retry_bump(url, "backoff")
     if attempt > _BACKOFF_MAX_RETRIES:
         job._record_failed(
@@ -1042,7 +1023,7 @@ async def _process_url(job: _CrawlJob, url: str, depth: int) -> None:
             challenge = rechecked
     if challenge.get("detected"):
         decision = await _handle_challenge(job, url, depth, challenge)
-        if decision in ("paused", "requeued", "failed_page"):
+        if decision in ("requeued", "failed_page"):
             return
 
     if not job.config.get("extract", True):
@@ -1660,8 +1641,7 @@ async def crawl_results(jobId: str, cursor: int = 0, limit: int = 100) -> str:
 
 @mcp.tool(name="kahin_crawl_pause", annotations=_RW)
 async def crawl_pause(jobId: str | None = None) -> str:
-    """Pause the job. Challenge pauses are always explicit: after a
-    CAPTCHA/access-denied the job never resumes on its own."""
+    """Pause the job until kahin_crawl_resume or kahin_crawl_stop is called."""
     tool = "kahin_crawl_pause"
     async with _healer_ref.safe(tool, jobId=jobId):
         job, err = _resolve_job(tool, jobId)
@@ -1691,8 +1671,7 @@ async def crawl_pause(jobId: str | None = None) -> str:
 
 @mcp.tool(name="kahin_crawl_resume", annotations=_RW)
 async def crawl_resume(jobId: str | None = None) -> str:
-    """Explicitly resume a paused job. Resume never solves a CAPTCHA and
-    never rotates identity to dodge a challenge."""
+    """Explicitly resume a paused job."""
     tool = "kahin_crawl_resume"
     async with _healer_ref.safe(tool, jobId=jobId):
         job, err = _resolve_job(tool, jobId)

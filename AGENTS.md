@@ -328,7 +328,7 @@ Eşikler: `KAHIN_HARNESS_REPEAT_FAILS`, `KAHIN_HARNESS_TIMEOUT_HALT`,
 | `kahin_identity_new` / `kahin_identity_save` / `kahin_identity_list` / `kahin_identity_delete` | Camoufox fingerprint kimliklerini oluştur/kaydet/listele/sil |
 | `kahin_identity_report` | Aktif engine'in kimlik özetini ve sayfa-içi canlı `navigator.userAgent`'ı raporlar |
 | `kahin_agent_status` | Agent döngüsü özeti: engine liveness, `stateMode`, sayfa durumu, sekme sayısı, refsLive/domCursor/`domNextSeq`, dialog/network/console sayaçları, tek liste `windows` envanteri (sekmeler + Marionette pencereleri + dialoglar, `webauthnPending`) ve operatör disiplini (`harness`) durumu |
-| `kahin_challenge_status` | CAPTCHA/access-denied/rate-limit algılar; `retryAfterSeconds` ve güvenli pause/backoff kararını döndürür; bypass etmez |
+| `kahin_challenge_status` | CAPTCHA/access-denied/rate-limit sinyallerini algılar; varsa `httpStatus` ve `retryAfterSeconds` döndürür |
 
 #### Stealth (10) — anti-detect denetimi, insansı girdi, kimlik rotasyonu, proxy/geo ve kalıntı overlay temizliği
 | Tool | Ne işe yarar? |
@@ -357,13 +357,11 @@ identity rotasyonu tam fingerprint özetini değiştirmek zorundadır
 | `kahin_crawl_status` | Job state, queue, sonuç, challenge, rotation, recovery ve engine health özetini döndürür |
 | `kahin_crawl_results` | Opaque cursor ile en fazla 100 bounded crawl sonucunu döndürür |
 | `kahin_crawl_events` | Bounded monotonic cursor ve opsiyonel long-poll ile canlı crawl ilerleme delta'larını okur |
-| `kahin_crawl_pause` / `kahin_crawl_resume` | Challenge sonrası açık insan/provider kararıyla job'ı durdurur/devam ettirir; bypass yapmaz |
+| `kahin_crawl_pause` / `kahin_crawl_resume` | Aktif crawl job'ını duraklatır / devam ettirir |
 | `kahin_crawl_stop` | Background job'ı durdurur; browser'ı otomatik kapatmaz |
 
 Crawler tek engine slotunu korur; ikinci browser veya gizli crawler tabı açmaz.
-429/503 için Retry-After ve bounded backoff uygular. CAPTCHA/access-denied
-durumunda `paused` kalır; resume challenge çözmez ve identity rotation'ı
-rate-limit kaçış yolu olarak kullanmaz.
+429/503 için Retry-After ve bounded backoff uygular.
 ### VISUALIZATION (1)
 
 | Tool | Ne işe yarar? |
@@ -396,7 +394,7 @@ Tarayıcı **açmaz**: nox paketi QuickJS üzerinde `kahin/addons/nox/shim.js`
 
 | Tool | Ne işe yarar? |
 |------|---------------|
-| `kahin_cf_clear` | Cloudflare challenge'ı temizle — üç kademe: (1) tarayıcısız hızlı yol (curl_cffi impersonate: safari18_0 → chrome131, yalnızca python, browser açılmyor; düz CF burada geçilir, `method: fast:<profile>`, `browser: false`); (2) tarayıcısız **JS motoru** yolu (`kahin/addons/cf`): Cloudflare'ın kendi challenge paketi gömülü QuickJS'te koşar, `method: engine:quickjs`, `browser: false` — nox eklentisinin aynı deseni, `docs/cf-cookie.md`); (3) browser yolu (headless Camoufox): interstitial title gate + host-scoped `cf_clearance` doğrular, tıklayamıyorsa `pause_for_human` döner |
+| `kahin_cf_clear` | Cloudflare challenge'ı temizle — üç kademe: (1) tarayıcısız hızlı yol (curl_cffi impersonate: safari18_0 → chrome131, yalnızca python, browser açılmyor; düz CF burada geçilir, `method: fast:<profile>`, `browser: false`); (2) tarayıcısız **JS motoru** yolu (`kahin/addons/cf`): Cloudflare'ın kendi challenge paketi gömülü QuickJS'te koşar, `method: engine:quickjs`, `browser: false` — nox eklentisinin aynı deseni, `docs/cf-cookie.md`); (3) browser yolu (headless Camoufox): interstitial title gate + host-scoped `cf_clearance` doğrular, geçemezse tanı kanıtıyla `cleared: false` döner |
 | `kahin_cf_status` | Mevcut sayfanın Cloudflare clearance durumunu raporla (salt-okunur; gezinmez, tıklamaz) |
 
 ### VAULT — Bitwarden (5)

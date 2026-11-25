@@ -174,14 +174,13 @@ döndürür. Native navigation hedefi bounded response timeout'a takılırsa Kah
 aynı browser/context içinde yalnızca hedef tab'ı yenileyebilir; başarılı recovery
 `target_recovered: true` olarak raporlanır ve browser PID'si değişmez.
 
-Uzun süreli yetkili crawl için `kahin_crawl_start` background job başlatır ve
+Uzun süreli crawl için `kahin_crawl_start` background job başlatır ve
 MCP çağrısını açık tutmaz. Job aynı Camoufox browser'ı ve crawler tab'ını yeniden
 kullanır; varsayılan rotation 20 başarılı sayfa veya 15 dakikadır. Her rotation
 sayfa ledger'a yazıldıktan sonra gerçekleşir ve yeni BrowserForge fingerprint'i
 gerçek bir Camoufox restart'ında üretilir. `kahin_crawl_results` bounded cursor
 ile sonuçları parça parça verir. 429/503 için Retry-After ve capped backoff
-uygulanır; CAPTCHA veya access-denied görülürse job pause olur. Kahin challenge
-bypass veya otomatik CAPTCHA çözümü yapmaz.
+uygulanır.
 
 Tam liste için: [AGENTS.md](AGENTS.md). Juggler'ın ajan sözleşmesi ve gerçek-zamanlı
 DOM akışı için [AI-native Juggler kılavuzuna](docs/juggler-ai-native.md) bakın.

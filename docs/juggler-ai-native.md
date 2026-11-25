@@ -242,12 +242,8 @@ kalır ve eski cursor yeni document'ın event'leriyle karışabilir.
 Her crawl döngüsünde `kahin_challenge_status` çağrısı yapılabilir. Araç Shadow
 ve Mirage'ın mevcut sayfasını, DOM, challenge widget selector'larını ve gerçek
 network response'larını
-birlikte gözlemler; 403/429/503 yanıtlarında `httpStatus` ve varsa
-`retryAfterSeconds` döndürür. `rate_limit` için `action` değeri
-`honor_retry_after_and_backoff`, CAPTCHA için ise
-`pause_for_human_or_authorized_provider` olur. Bu yüzey bypass/otomatik CAPTCHA
-çözümü yapmaz; ajan verilen karara uymalı ve aynı origin'i körlemesine tekrar
-çalıştırmamalıdır.
+birlikte gözlemler; algılanan durum için `kind`, `signals`, `retryable` ile
+403/429/503 yanıtlarında `httpStatus` ve varsa `retryAfterSeconds` döndürür.
 
 `kahin_cf_clear` / `kahin_cf_status` bu sözleşmenin gömülü tamamlayıcısıdır:
 aynı oturumda navigate + settle + native Turnstile tıklaması + sayfa-tabanlı
@@ -262,8 +258,8 @@ jitter'lı beklemeyle ve ilk probe öncesi 5 saniyelik settle ile sınırlıdır
 `cf_clearance` hedef host'a ait cookie ve sayfa bağlamındaki kanıt olarak
 raporlanır; tek başına cookie varlığı başarı değildir. `cleared:true` yalnızca
 interstitial title gate geçtiğinde ve host-scoped `cf_clearance` mevcutsa
-döner. Aksi halde `cleared:false` ile `method:timeout`/`blocked` ve
-`pause_for_human_or_authorized_provider` eylemi döner; dış browser, cookie
+döner. Aksi halde `cleared:false` ile `method:timeout`/`blocked` ve tanı
+kanıtı döner; dış browser, cookie
 cache ve replay proxy yoktur. 2026-09-15 canlı denemesinde title gate geçmedi:
 sonuç `cleared:false`, `method:timeout`, `clicks:0` oldu; bu dürüst bir
 başarısızlık kanıtıdır, Cloudflare başarısı değildir.
@@ -288,7 +284,7 @@ araçları kullanılır:
 - `kahin_crawl_status` — state, queue, sonuç, rotation, challenge ve engine health özetini döndürür.
 - `kahin_crawl_results` — opaque cursor ile en fazla 100 bounded sonucu döndürür.
 - `kahin_crawl_events` — bounded monotonic cursor ve opsiyonel long-poll ile canlı crawl ilerleme delta'larını okur.
-- `kahin_crawl_pause` / `kahin_crawl_resume` — CAPTCHA/access-denied sonrasında explicit insan/provider kararıyla devam eder.
+- `kahin_crawl_pause` / `kahin_crawl_resume` — aktif crawl job'ını duraklatır ve devam ettirir.
 - `kahin_crawl_stop` — job'ı durdurur; browser'ı otomatik kapatmaz.
 
 Job varsayılan olarak aynı Mirage browser ve crawler tab'ını kullanır. 20 başarılı
@@ -297,10 +293,7 @@ engine aynı slotta yeniden başlatılır ve saved/inline identity config ile
 başlatılmış olsa bile effective Camoufox launch fingerprint'i yeniden üretilir;
 önceki hash ile aynıysa rotation reddedilir. Queue ve result cursor engine
 restart'tan etkilenmez.
-Rotation bir CAPTCHA veya rate-limit kaçış mekanizması değildir. 429/503 için
-Retry-After ve bounded exponential backoff uygulanır; CAPTCHA/access-denied
-durumunda job `paused` kalır ve `kahin_crawl_resume` çağrısı bekler. Resume
-challenge'ı çözmez, yeni origin'e kör retry yapmaz.
+429/503 için Retry-After ve bounded exponential backoff uygulanır.
 
 ### 3.7 Live action sözleşmesi
 
@@ -539,7 +532,7 @@ gerekirse DOM snapshot/selector ile hedef alanı daraltın.
   sonrası geçersiz), pendingDialogs, networkEvents, consoleMessages, identity,
   `windows` envanteri, `windowSummary` ve operatör disiplini `harness` durumu;
   engine yoksa yapılandırılmış idle yanıt döner ve asla hata fırlatmaz
-- `kahin_challenge_status` — CAPTCHA/access-denied/rate-limit algılar; `retryAfterSeconds` ve güvenli pause/backoff kararını döndürür; bypass etmez
+- `kahin_challenge_status` — CAPTCHA/access-denied/rate-limit sinyallerini algılar; varsa `httpStatus` ve `retryAfterSeconds` döndürür
 
 ### Stealth ve anti-detect (10)
 

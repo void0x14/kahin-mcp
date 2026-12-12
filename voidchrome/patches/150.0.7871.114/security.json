@@ -31,15 +31,6 @@
    "confidence": "measured"
   },
   {
-   "offset": 162149936,
-   "offset_hex": "0x9aa3630",
-   "va": "0x9aa4630",
-   "original": "554889e585",
-   "replacement": "c6479000c3",
-   "why": "GUVENLIK: DownloadProtectionService::SetEnabled -> enabled_ (0x90)=0; ret.",
-   "confidence": "measured"
-  },
-  {
    "offset": 89996192,
    "offset_hex": "0x55d3ba0",
    "va": "0x55d4ba0",

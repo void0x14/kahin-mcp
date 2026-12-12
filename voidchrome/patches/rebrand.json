@@ -8,17 +8,7 @@
    "original": "476f6f676c65204368726f6d65",
    "replacement": "566f696430783134204f532058",
    "va": "0x1d9afbf",
-   "why": "Rebrand: \"Google Chrome\" (13 karakter) -> \"Void0x14 OS X\" (13 karakter). Null terminator +13 byte'te kalir, strlen degismez.",
-   "evidence": "indexOf + null@13 dogrulamasi",
-   "confidence": "measured"
-  },
-  {
-   "offset": 48877283,
-   "offset_hex": "0x2e9cee3",
-   "original": "476f6f676c65204368726f6d65",
-   "replacement": "566f696430783134204f532058",
-   "va": "0x2e9cee3",
-   "why": "Rebrand: \"Google Chrome\" (13 karakter) -> \"Void0x14 OS X\" (13 karakter). Null terminator +13 byte'te kalir, strlen degismez.",
+   "why": "Rebrand: \"Google Chrome\" (13 karakter) -> \"Void0x14 OS X\" (13 karakter). Sync client_id etiketi (0x2e9cee3) korunur.",
    "evidence": "indexOf + null@13 dogrulamasi",
    "confidence": "measured"
   }

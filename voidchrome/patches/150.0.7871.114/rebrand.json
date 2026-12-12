@@ -9,16 +9,7 @@
    "va": "0x1b733a1",
    "original": "476f6f676c65204368726f6d65",
    "replacement": "566f696430783134204f532058",
-   "why": "Rebrand: 'Google Chrome' -> 'Void0x14 OS X' (UI/version)",
-   "confidence": "measured"
-  },
-  {
-   "offset": 45254675,
-   "offset_hex": "0x2b28813",
-   "va": "0x2b28813",
-   "original": "476f6f676c65204368726f6d65",
-   "replacement": "566f696430783134204f532058",
-   "why": "Rebrand: 'Google Chrome' -> 'Void0x14 OS X' (client label)",
+   "why": "Rebrand: 'Google Chrome' -> 'Void0x14 OS X' (UI/version; Sync client_id etiketi dokunulmaz)",
    "confidence": "measured"
   }
  ]

@@ -58,15 +58,6 @@
    "confidence": "measured"
   },
   {
-   "offset": 88680848,
-   "offset_hex": "0x5492990",
-   "va": "0x5493990",
-   "original": "554889e5",
-   "replacement": "c3909090",
-   "why": "GUNCELLEME: ExtensionDownloader::CreateManifestLoader -> ret.",
-   "confidence": "measured"
-  },
-  {
    "offset": 156260384,
    "offset_hex": "0x9505820",
    "va": "0x9506820",

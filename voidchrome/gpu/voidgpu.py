@@ -77,12 +77,15 @@ def select_profile(profiles: list[dict], profile_id: str | None, brand: str | No
     return random.choice(pool) if (is_random or not profile_id) else pool[0]
 
 
-def write_display_profile(disp: str, prof: dict) -> Path:
+def write_display_profile(disp: str, prof: dict, seed: int | None = None) -> tuple[Path, int]:
     p = cfg_path(disp)
+    if seed is None:
+        seed = random.SystemRandom().randint(1, (1 << 62) - 1)
     lines = [
         f"PROFILE_ID={prof['id']}",
         f"VENDOR={prof['vendor']}",
         f"RENDERER={prof['renderer']}",
+        f"SEED={seed}",
         f"MAX_TEXTURE_SIZE={prof.get('max_texture_size', 16384)}",
         f"MAX_VIEWPORT_DIM={prof.get('max_viewport_dim', 16384)}",
         f"MAX_RENDERBUFFER_SIZE={prof.get('max_renderbuffer_size', 16384)}",
@@ -92,7 +95,7 @@ def write_display_profile(disp: str, prof: dict) -> Path:
         f"MAX_COMBINED_TEXTURE_IMAGE_UNITS={prof.get('max_combined_texture_image_units', 192)}",
     ]
     p.write_text("\n".join(lines) + "\n")
-    return p
+    return p, seed
 
 
 def respawn_gpu_for_display(disp: str) -> list[int]:
@@ -135,10 +138,16 @@ def build_wayland_env(sock: str, so_path: Path) -> dict[str, str]:
     return env
 
 
-def chrome_gpu_flags(backend: str = "weston") -> list[str]:
+def chrome_gpu_flags(backend: str = "weston-x11") -> list[str]:
     if backend == "weston":
         return [
             "--ozone-platform=wayland",
+            "--use-gl=angle",
+            "--use-angle=gl-egl",
+            "--ignore-gpu-blocklist",
+        ]
+    if backend == "weston-x11":
+        return [
             "--use-gl=angle",
             "--use-angle=gl-egl",
             "--ignore-gpu-blocklist",
@@ -166,19 +175,21 @@ def main() -> int:
         p_as.add_argument("--tier", help="Filter by tier (high|mid|entry)")
         p_as.add_argument("--random", action="store_true", help="Pick randomly from matching pool")
         p_as.add_argument("--custom", nargs=2, metavar=("VENDOR", "RENDERER"), help="Custom vendor + renderer")
+        p_as.add_argument("--seed", type=int, default=None, help="Deterministic WebGL pixel seed (0=off, omit=unique)")
         p_as.add_argument("--no-respawn", action="store_true", help="Do not respawn active Chrome GPU process")
 
     p_st = sub.add_parser("status", help="Show active display GPU assignments")
     p_st.add_argument("display", nargs="?")
 
-    p_ln = sub.add_parser("launch", help="Launch hardware-GPU virtual display (weston /dev/dri/renderD128) + VoidChrome")
-    p_ln.add_argument("display", help="Virtual display/socket name, e.g. vc-01 (weston) or :98 (xvfb)")
-    p_ln.add_argument("--backend", choices=["weston", "xvfb"], default="weston", help="Default: weston (real hardware GPU)")
+    p_ln = sub.add_parser("launch", help="Launch hardware-GPU virtual display (weston --xwayland /dev/dri/renderD128) + VoidChrome")
+    p_ln.add_argument("display", help="Virtual display/socket name, e.g. vc-01 (weston-x11/weston) or :98 (xvfb)")
+    p_ln.add_argument("--backend", choices=["weston-x11", "weston", "xvfb"], default="weston-x11", help="Default: weston-x11 (real hardware GPU + X11 core pointer)")
     p_ln.add_argument("--profile", help="GPU profile ID")
     p_ln.add_argument("--brand", help="Filter by brand (nvidia|amd|intel)")
     p_ln.add_argument("--tier", help="Filter by tier (high|mid|entry)")
     p_ln.add_argument("--random", action="store_true", help="Pick random GPU profile")
     p_ln.add_argument("--custom", nargs=2, metavar=("VENDOR", "RENDERER"))
+    p_ln.add_argument("--seed", type=int, default=None, help="Deterministic WebGL pixel seed (0=off, omit=unique)")
     p_ln.add_argument("--user-data-dir", required=True)
     p_ln.add_argument("--url", default="about:blank")
     p_ln.add_argument("--width", type=int, default=1920)
@@ -214,7 +225,7 @@ def main() -> int:
         ensure_so()
         cv, cr = (args.custom[0], args.custom[1]) if args.custom else (None, None)
         prof = select_profile(profiles, args.profile, args.brand, args.tier, cv, cr, args.random)
-        p = write_display_profile(args.display, prof)
+        p, seed = write_display_profile(args.display, prof, args.seed)
         respawned = [] if (args.cmd == "assign" or args.no_respawn) else respawn_gpu_for_display(args.display)
         print(json.dumps({
             "display": args.display,
@@ -222,6 +233,7 @@ def main() -> int:
             "profile": prof["id"],
             "vendor": prof["vendor"],
             "renderer": prof["renderer"],
+            "seed": seed,
             "respawned_gpu_pids": respawned,
         }, indent=2))
         return 0
@@ -230,9 +242,31 @@ def main() -> int:
         so = ensure_so()
         cv, cr = (args.custom[0], args.custom[1]) if args.custom else (None, None)
         prof = select_profile(profiles, args.profile, args.brand, args.tier, cv, cr, args.random or not args.profile)
-        cfg = write_display_profile(args.display, prof)
+        cfg, seed = write_display_profile(args.display, prof, args.seed)
         Path(args.user_data_dir).mkdir(parents=True, exist_ok=True)
-        if args.backend == "weston":
+        x_disp = None
+        if args.backend == "weston-x11":
+            rt = os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
+            w_env = os.environ.copy()
+            w_env["XDG_RUNTIME_DIR"] = rt
+            before = set(glob.glob("/tmp/.X11-unix/X*"))
+            w = subprocess.Popen(
+                ["weston", "--backend=headless-backend.so", f"--width={args.width}", f"--height={args.height}", f"--socket={args.display}", "--xwayland"],
+                env=w_env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )
+            for _ in range(30):
+                after = set(glob.glob("/tmp/.X11-unix/X*"))
+                diff = sorted(after - before)
+                if diff:
+                    x_disp = ":" + diff[0].split("/tmp/.X11-unix/X", 1)[1]
+                    break
+                time.sleep(0.1)
+            if not x_disp:
+                w.terminate()
+                raise SystemExit("weston --xwayland did not create an X11 display")
+            env = build_launch_env(x_disp, so)
+            env["VOIDGPU_CONFIG"] = str(cfg)
+        elif args.backend == "weston":
             rt = os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
             w_env = os.environ.copy()
             w_env["XDG_RUNTIME_DIR"] = rt
@@ -240,22 +274,23 @@ def main() -> int:
                 ["weston", "--backend=headless-backend.so", f"--width={args.width}", f"--height={args.height}", f"--socket={args.display}"],
                 env=w_env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
             )
+            time.sleep(0.6)
             env = build_wayland_env(args.display, so)
         else:
             w = subprocess.Popen(
                 ["Xvfb", args.display, "-screen", "0", f"{args.width}x{args.height}x24", "+extension", "GLX", "+render", "-noreset"],
                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
             )
+            time.sleep(0.5)
             env = build_launch_env(args.display, so)
-        time.sleep(0.6)
         c = subprocess.Popen(
             ["/opt/google/chrome/chrome", f"--user-data-dir={args.user_data_dir}", "--no-first-run", "--no-default-browser-check",
              f"--window-size={min(args.width, 1440)},{min(args.height, 900)}"] + chrome_gpu_flags(args.backend) + [args.url],
             env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         )
         print(json.dumps({
-            "backend": args.backend, "display": args.display, "display_pid": w.pid, "chrome_pid": c.pid,
-            "profile": prof["id"], "vendor": prof["vendor"], "renderer": prof["renderer"], "config": str(cfg),
+            "backend": args.backend, "display": args.display, "x11_display": x_disp, "display_pid": w.pid, "chrome_pid": c.pid,
+            "profile": prof["id"], "vendor": prof["vendor"], "renderer": prof["renderer"], "seed": seed, "config": str(cfg),
         }, indent=2))
         return 0
 

@@ -1,6 +1,7 @@
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <pthread.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -17,14 +18,19 @@
 #define GL_MAX_VERTEX_ATTRIBS               0x8869
 #define GL_MAX_TEXTURE_IMAGE_UNITS          0x8872
 #define GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS 0x8B4D
+#define GL_RGB                              0x1907
+#define GL_RGBA                             0x1908
+#define GL_UNSIGNED_BYTE                    0x1401
 
 typedef const unsigned char* (*glGetString_fn)(unsigned int name);
 typedef void (*glGetIntegerv_fn)(unsigned int pname, int* data);
+typedef void (*glReadPixels_fn)(int x, int y, int width, int height, unsigned int format, unsigned int type, void* pixels);
 typedef void* (*getproc_fn)(const char* procname);
 typedef void* (*dlsym_fn)(void*, const char*);
 
 static glGetString_fn real_glGetString = NULL;
 static glGetIntegerv_fn real_glGetIntegerv = NULL;
+static glReadPixels_fn real_glReadPixels = NULL;
 static getproc_fn real_glXGetProcAddress = NULL;
 static getproc_fn real_glXGetProcAddressARB = NULL;
 static getproc_fn real_eglGetProcAddress = NULL;
@@ -33,6 +39,7 @@ typedef struct {
     char vendor[128];
     char renderer[256];
     char version[128];
+    uint64_t seed;
     int max_texture_size;
     int max_viewport_dim;
     int max_renderbuffer_size;
@@ -47,13 +54,23 @@ typedef struct {
 static gpu_cfg_t g_cfg = {0};
 static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
 
+static inline uint64_t mix64(uint64_t x) {
+    x ^= x >> 30;
+    x *= 0xbf58476d1ce4e5b9ULL;
+    x ^= x >> 27;
+    x *= 0x94d049bb133111ebULL;
+    x ^= x >> 31;
+    return x;
+}
+
 static void get_cfg_path(char* out, size_t n) {
     const char* explicit_path = getenv("VOIDGPU_CONFIG");
     if (explicit_path && *explicit_path) {
         snprintf(out, n, "%s", explicit_path);
         return;
     }
-    const char* disp = getenv("DISPLAY");
+    const char* disp = getenv("WAYLAND_DISPLAY");
+    if (!disp || !*disp) disp = getenv("DISPLAY");
     if (!disp || !*disp) disp = "default";
     char safe[64];
     size_t j = 0;
@@ -96,9 +113,11 @@ static void reload_cfg_if_needed(void) {
     const char* ev = getenv("VOIDGPU_VENDOR");
     const char* er = getenv("VOIDGPU_RENDERER");
     const char* ever = getenv("VOIDGPU_VERSION");
+    const char* eseed = getenv("VOIDGPU_SEED");
     if (ev) snprintf(g_cfg.vendor, sizeof(g_cfg.vendor), "%s", ev);
     if (er) snprintf(g_cfg.renderer, sizeof(g_cfg.renderer), "%s", er);
     if (ever) snprintf(g_cfg.version, sizeof(g_cfg.version), "%s", ever);
+    if (eseed && *eseed) g_cfg.seed = strtoull(eseed, NULL, 0);
 
     if (has_file) {
         FILE* f = fopen(path, "r");
@@ -115,6 +134,7 @@ static void reload_cfg_if_needed(void) {
                 if (strcmp(k, "VENDOR") == 0) snprintf(g_cfg.vendor, sizeof(g_cfg.vendor), "%s", v);
                 else if (strcmp(k, "RENDERER") == 0) snprintf(g_cfg.renderer, sizeof(g_cfg.renderer), "%s", v);
                 else if (strcmp(k, "VERSION") == 0) snprintf(g_cfg.version, sizeof(g_cfg.version), "%s", v);
+                else if (strcmp(k, "SEED") == 0) g_cfg.seed = strtoull(v, NULL, 0);
                 else if (strcmp(k, "MAX_TEXTURE_SIZE") == 0) g_cfg.max_texture_size = atoi(v);
                 else if (strcmp(k, "MAX_VIEWPORT_DIM") == 0) g_cfg.max_viewport_dim = atoi(v);
                 else if (strcmp(k, "MAX_RENDERBUFFER_SIZE") == 0) g_cfg.max_renderbuffer_size = atoi(v);
@@ -161,6 +181,32 @@ static void hooked_glGetIntegerv(unsigned int pname, int* data) {
     }
 }
 
+static void hooked_glReadPixels(int x, int y, int width, int height, unsigned int format, unsigned int type, void* pixels) {
+    if (real_glReadPixels) real_glReadPixels(x, y, width, height, format, type, pixels);
+    if (!pixels || width <= 0 || height <= 0 || type != GL_UNSIGNED_BYTE) return;
+    if (format != GL_RGBA && format != GL_RGB) return;
+    reload_cfg_if_needed();
+    uint64_t seed = g_cfg.seed;
+    if (!seed) return;
+
+    int bpp = (format == GL_RGBA) ? 4 : 3;
+    unsigned char* p = (unsigned char*)pixels;
+    size_t total = (size_t)width * (size_t)height;
+    // Deterministic 1-LSB micro-perturbation on non-flat pixels keyed by (seed, x, y)
+    for (size_t i = 0; i < total; i++) {
+        size_t off = i * (size_t)bpp;
+        unsigned char r = p[off], g = p[off + 1], b = p[off + 2];
+        unsigned char a = (bpp == 4) ? p[off + 3] : 255;
+        if (a < 200) continue;
+        if ((r <= 8 && g <= 8 && b <= 8) || (r >= 247 && g >= 247 && b >= 247)) continue;
+        uint64_t h = mix64(seed ^ ((uint64_t)(i + 1) * 0x9e3779b97f4a7c15ULL));
+        if ((h & 63ULL) == 0ULL) {
+            unsigned ch = (unsigned)((h >> 8) % 3ULL);
+            p[off + ch] ^= 1U;
+        }
+    }
+}
+
 const unsigned char* glGetString(unsigned int name) {
     if (!real_glGetString) real_glGetString = (glGetString_fn)dlsym(RTLD_NEXT, "glGetString");
     return hooked_glGetString(name);
@@ -169,6 +215,11 @@ const unsigned char* glGetString(unsigned int name) {
 void glGetIntegerv(unsigned int pname, int* data) {
     if (!real_glGetIntegerv) real_glGetIntegerv = (glGetIntegerv_fn)dlsym(RTLD_NEXT, "glGetIntegerv");
     hooked_glGetIntegerv(pname, data);
+}
+
+void glReadPixels(int x, int y, int width, int height, unsigned int format, unsigned int type, void* pixels) {
+    if (!real_glReadPixels) real_glReadPixels = (glReadPixels_fn)dlsym(RTLD_NEXT, "glReadPixels");
+    hooked_glReadPixels(x, y, width, height, format, type, pixels);
 }
 
 static void* wrap_proc(getproc_fn orig, const char* procname) {
@@ -181,6 +232,10 @@ static void* wrap_proc(getproc_fn orig, const char* procname) {
     if (strcmp(procname, "glGetIntegerv") == 0) {
         real_glGetIntegerv = (glGetIntegerv_fn)res;
         return (void*)hooked_glGetIntegerv;
+    }
+    if (strcmp(procname, "glReadPixels") == 0) {
+        real_glReadPixels = (glReadPixels_fn)res;
+        return (void*)hooked_glReadPixels;
     }
     return res;
 }
@@ -213,5 +268,6 @@ void* dlsym(void* handle, const char* symbol) {
     if (strcmp(symbol, "eglGetProcAddress") == 0) { real_eglGetProcAddress = (getproc_fn)res; return (void*)hooked_eglGetProcAddress; }
     if (strcmp(symbol, "glGetString") == 0) { real_glGetString = (glGetString_fn)res; return (void*)hooked_glGetString; }
     if (strcmp(symbol, "glGetIntegerv") == 0) { real_glGetIntegerv = (glGetIntegerv_fn)res; return (void*)hooked_glGetIntegerv; }
+    if (strcmp(symbol, "glReadPixels") == 0) { real_glReadPixels = (glReadPixels_fn)res; return (void*)hooked_glReadPixels; }
     return res;
 }

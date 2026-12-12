@@ -74,23 +74,13 @@
    "confidence": "measured"
   },
   {
-   "offset": 69052648,
-   "offset_hex": "0x41da8e8",
-   "va": "0x41db8e8",
-   "original": "0f84c7030000",
-   "replacement": "e9c803000090",
-   "why": "STEALTH/CDP: V8ConsoleMessage::reportToFrontend icinde m_arguments sarmalama dongusunu (wrapObject / ValueMirror::create) bos-arguman yoluna (0x41dbcb5) atlar. Pixelscan IsDevtoolOpen, RegExp/Date/DOM id getter ve tum console-tabanli CDP dedektorlerini Runtime.enable acikken kokten kapatir.",
-   "evidence": "VA 0x41db8e0 cmpq $0,0x88(%r13) | 0x41db8e8 je 0x41dbcb5 -> jmp 0x41dbcb5; nop",
-   "confidence": "measured"
-  },
-  {
-   "offset": 69052160,
-   "offset_hex": "0x41da700",
-   "va": "0x41db700",
-   "original": "55",
-   "replacement": "c3",
-   "why": "STEALTH/CDP: V8ConsoleMessage::reportToFrontend (void) girisinde dogrudan ret (c3). Runtime.enable acikken console.log/table/clear/dir/debug cagrilari 0ns icinde doner; Pixelscan IsDevtoolOpen (console.table vs console.log zamanlama + getter) tamamen kapanir.",
-   "evidence": "VA 0x41db700 push %rbp (V8ConsoleMessage::reportToFrontend prologue, void)",
+   "offset": 69052634,
+   "offset_hex": "0x41da8da",
+   "va": "0x41db8da",
+   "original": "0f833a060000",
+   "replacement": "0f83d5030000",
+   "why": "STEALTH/CDP: V8ConsoleMessage::reportToFrontend icinde arg0 String/Smi degilse (Object/Array/Error/RegExp/console.table) 0x41dbf1a nesne sarmalama yoluna gitmek yerine 0x41dbcb5 bos-arguman yoluna atlar. String/primitive console.log mesajlari Runtime.consoleAPICalled uzerinden normal akmaya devam ederken Pixelscan IsDevtoolOpen ve tum nesne-getter CDP tuzaklari tamamen kapanir.",
+   "evidence": "VA 0x41db8d5 cmp $0x128,%eax (FIRST_NONSTRING_TYPE) | 0x41db8da jae 0x41dbf1a -> jae 0x41dbcb5",
    "confidence": "measured"
   }
  ]

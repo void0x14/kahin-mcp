@@ -189,26 +189,26 @@ static void hooked_glGetIntegerv(unsigned int pname, int* data) {
     if (real_glGetIntegerv) real_glGetIntegerv(pname, data);
     if (!data) return;
     reload_cfg_if_needed();
-    if (pname == GL_MAX_TEXTURE_SIZE && g_cfg.max_texture_size > 0 && *data > g_cfg.max_texture_size) *data = g_cfg.max_texture_size;
-    else if (pname == GL_MAX_RENDERBUFFER_SIZE && g_cfg.max_renderbuffer_size > 0 && *data > g_cfg.max_renderbuffer_size) *data = g_cfg.max_renderbuffer_size;
-    else if (pname == GL_MAX_CUBE_MAP_TEXTURE_SIZE && g_cfg.max_cube_map_texture_size > 0 && *data > g_cfg.max_cube_map_texture_size) *data = g_cfg.max_cube_map_texture_size;
+    if (pname == GL_MAX_TEXTURE_SIZE && g_cfg.max_texture_size > 0) *data = g_cfg.max_texture_size;
+    else if (pname == GL_MAX_RENDERBUFFER_SIZE && g_cfg.max_renderbuffer_size > 0) *data = g_cfg.max_renderbuffer_size;
+    else if (pname == GL_MAX_CUBE_MAP_TEXTURE_SIZE && g_cfg.max_cube_map_texture_size > 0) *data = g_cfg.max_cube_map_texture_size;
     else if (pname == GL_MAX_VIEWPORT_DIMS && g_cfg.max_viewport_dim > 0) {
-        if (data[0] > g_cfg.max_viewport_dim) data[0] = g_cfg.max_viewport_dim;
-        if (data[1] > g_cfg.max_viewport_dim) data[1] = g_cfg.max_viewport_dim;
-    } else if (pname == GL_MAX_VERTEX_ATTRIBS && g_cfg.max_vertex_attribs > 0 && *data > g_cfg.max_vertex_attribs) *data = g_cfg.max_vertex_attribs;
-    else if (pname == GL_MAX_TEXTURE_IMAGE_UNITS && g_cfg.max_texture_image_units > 0 && *data > g_cfg.max_texture_image_units) *data = g_cfg.max_texture_image_units;
-    else if (pname == GL_MAX_VERTEX_TEXTURE_IMAGE_UNITS && g_cfg.max_vertex_texture_image_units > 0 && *data > g_cfg.max_vertex_texture_image_units) *data = g_cfg.max_vertex_texture_image_units;
-    else if (pname == GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS && g_cfg.max_combined_texture_image_units > 0 && *data > g_cfg.max_combined_texture_image_units) *data = g_cfg.max_combined_texture_image_units;
-    else if (pname == GL_MAX_VERTEX_UNIFORM_VECTORS && g_cfg.max_vertex_uniform_vectors > 0 && *data > g_cfg.max_vertex_uniform_vectors) *data = g_cfg.max_vertex_uniform_vectors;
-    else if (pname == GL_MAX_FRAGMENT_UNIFORM_VECTORS && g_cfg.max_fragment_uniform_vectors > 0 && *data > g_cfg.max_fragment_uniform_vectors) *data = g_cfg.max_fragment_uniform_vectors;
-    else if (pname == GL_MAX_VARYING_VECTORS && g_cfg.max_varying_vectors > 0 && *data > g_cfg.max_varying_vectors) *data = g_cfg.max_varying_vectors;
+        data[0] = g_cfg.max_viewport_dim;
+        data[1] = g_cfg.max_viewport_dim;
+    } else if (pname == GL_MAX_VERTEX_ATTRIBS && g_cfg.max_vertex_attribs > 0) *data = g_cfg.max_vertex_attribs;
+    else if (pname == GL_MAX_TEXTURE_IMAGE_UNITS && g_cfg.max_texture_image_units > 0) *data = g_cfg.max_texture_image_units;
+    else if (pname == GL_MAX_VERTEX_TEXTURE_IMAGE_UNITS && g_cfg.max_vertex_texture_image_units > 0) *data = g_cfg.max_vertex_texture_image_units;
+    else if (pname == GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS && g_cfg.max_combined_texture_image_units > 0) *data = g_cfg.max_combined_texture_image_units;
+    else if (pname == GL_MAX_VERTEX_UNIFORM_VECTORS && g_cfg.max_vertex_uniform_vectors > 0) *data = g_cfg.max_vertex_uniform_vectors;
+    else if (pname == GL_MAX_FRAGMENT_UNIFORM_VECTORS && g_cfg.max_fragment_uniform_vectors > 0) *data = g_cfg.max_fragment_uniform_vectors;
+    else if (pname == GL_MAX_VARYING_VECTORS && g_cfg.max_varying_vectors > 0) *data = g_cfg.max_varying_vectors;
 }
 
 static void hooked_glGetFloatv(unsigned int pname, float* data) {
     if (real_glGetFloatv) real_glGetFloatv(pname, data);
     if (!data) return;
     reload_cfg_if_needed();
-    if (pname == GL_ALIASED_POINT_SIZE_RANGE && g_cfg.max_point_size > 0.0f && data[1] > g_cfg.max_point_size) {
+    if (pname == GL_ALIASED_POINT_SIZE_RANGE && g_cfg.max_point_size > 0.0f) {
         data[1] = g_cfg.max_point_size;
     }
 }

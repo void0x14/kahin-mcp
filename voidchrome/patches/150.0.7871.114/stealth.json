@@ -1,0 +1,88 @@
+{
+ "agent": "stealth",
+ "version": "150.0.7871.114",
+ "notes": "Chrome 150.0.7871.114 bayrak yutma + V8 Inspector sifir CDP izi (consoleAPICalled korunarak).",
+ "patches": [
+  {
+   "offset": 37301216,
+   "offset_hex": "0x2392be0",
+   "va": "0x2392be0",
+   "original": "65",
+   "replacement": "78",
+   "why": "STEALTH: switches::kEnableAutomation ('enable-automation' -> 'xnable-automation').",
+   "confidence": "measured"
+  },
+  {
+   "offset": 29410046,
+   "offset_hex": "0x1c0c2fe",
+   "va": "0x1c0c2fe",
+   "original": "41",
+   "replacement": "58",
+   "why": "STEALTH: RuntimeEnabledFeatures 'AutomationControlled' -> 'XutomationControlled'.",
+   "confidence": "measured"
+  },
+  {
+   "offset": 139314810,
+   "offset_hex": "0x84dc67a",
+   "va": "0x84dd67a",
+   "original": "e8414d0000",
+   "replacement": "31c0909090",
+   "why": "STEALTH/CDP: descriptionForError getPropertyWithoutSideEffects(err, 'stack') atlanir.",
+   "confidence": "measured"
+  },
+  {
+   "offset": 139315099,
+   "offset_hex": "0x84dc79b",
+   "va": "0x84dd79b",
+   "original": "e8204c0000",
+   "replacement": "31c0909090",
+   "why": "STEALTH/CDP: descriptionForError getPropertyWithoutSideEffects(err, 'name') atlanir.",
+   "confidence": "measured"
+  },
+  {
+   "offset": 139315458,
+   "offset_hex": "0x84dc902",
+   "va": "0x84dd902",
+   "original": "e8b94a0000",
+   "replacement": "31c0909090",
+   "why": "STEALTH/CDP: descriptionForError getPropertyWithoutSideEffects(err, 'message') atlanir.",
+   "confidence": "measured"
+  },
+  {
+   "offset": 139225344,
+   "offset_hex": "0x84c6900",
+   "va": "0x84c7900",
+   "original": "55",
+   "replacement": "c3",
+   "why": "STEALTH/CDP: V8Debugger::setMaxCallStackSizeToCapture -> ret (exception stack timing yan-kanali sifirlanir).",
+   "confidence": "measured"
+  },
+  {
+   "offset": 139098190,
+   "offset_hex": "0x84a784e",
+   "va": "0x84a884e",
+   "original": "448b459c",
+   "replacement": "4531c090",
+   "why": "STEALTH/CDP: V8ConsoleMessage::wrapArguments icinde generatePreview daima 0.",
+   "confidence": "measured"
+  },
+  {
+   "offset": 139100879,
+   "offset_hex": "0x84a82cf",
+   "va": "0x84a92cf",
+   "original": "450fb6c7",
+   "replacement": "4531c090",
+   "why": "STEALTH/CDP: V8ConsoleMessage::wrapException icinde generatePreview daima 0.",
+   "confidence": "measured"
+  },
+  {
+   "offset": 139097572,
+   "offset_hex": "0x84a75e4",
+   "va": "0x84a85e4",
+   "original": "84db74ca41837f7007",
+   "replacement": "488b55c0e989000000",
+   "why": "STEALTH/CDP: wrapArguments arg0->IsObject() ise Pixelscan IsDevtoolOpen tuzagini atlar, string/sayi consoleAPICalled akisini korur.",
+   "confidence": "measured"
+  }
+ ]
+}

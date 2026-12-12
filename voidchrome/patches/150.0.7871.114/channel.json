@@ -1,0 +1,43 @@
+{
+ "agent": "channel",
+ "version": "150.0.7871.114",
+ "notes": "Chrome 150.0.7871.114 bayraksiz 9222 + acik --remote-debugging-port=N destegi + varsayilan profil izni.",
+ "patches": [
+  {
+   "offset": 86443858,
+   "offset_hex": "0x5270752",
+   "va": "0x5271752",
+   "original": "84c00f84f8010000",
+   "replacement": "b001909090909090",
+   "why": "KONTROL KANALI: devtools.remote_debugging.allowed politika engeli atlanir.",
+   "confidence": "measured"
+  },
+  {
+   "offset": 86444049,
+   "offset_hex": "0x5270811",
+   "va": "0x5271811",
+   "original": "84c00f8433010000448bbdd0feffff4181ffffff00000f871f010000",
+   "replacement": "41bf0624000084c07407448bbdd0feffff4181e7ffff000090909090",
+   "why": "KONTROL KANALI: --remote-debugging-port verilmezse 9222, verilirse acik port N kullanilir.",
+   "confidence": "measured"
+  },
+  {
+   "offset": 86444106,
+   "offset_hex": "0x527084a",
+   "va": "0x527184a",
+   "original": "7511",
+   "replacement": "9090",
+   "why": "KONTROL KANALI: DIR_USER_DATA her zaman cozulur -> DevToolsActivePort yazilir.",
+   "confidence": "measured"
+  },
+  {
+   "offset": 86444208,
+   "offset_hex": "0x52708b0",
+   "va": "0x52718b0",
+   "original": "4108dd",
+   "replacement": "4530ed",
+   "why": "KONTROL KANALI: IsRemoteDebuggingAllowed (varsayilan profil + politika) engeli kaldirilir.",
+   "confidence": "measured"
+  }
+ ]
+}

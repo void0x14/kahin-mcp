@@ -1,0 +1,25 @@
+{
+ "agent": "rebrand",
+ "version": "150.0.7871.114",
+ "notes": "Chrome 150.0.7871.114 urun adi rebrand (User-Agent ve Sec-CH-UA dokunulmaz).",
+ "patches": [
+  {
+   "offset": 28783521,
+   "offset_hex": "0x1b733a1",
+   "va": "0x1b733a1",
+   "original": "476f6f676c65204368726f6d65",
+   "replacement": "566f696430783134204f532058",
+   "why": "Rebrand: 'Google Chrome' -> 'Void0x14 OS X' (UI/version)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 45254675,
+   "offset_hex": "0x2b28813",
+   "va": "0x2b28813",
+   "original": "476f6f676c65204368726f6d65",
+   "replacement": "566f696430783134204f532058",
+   "why": "Rebrand: 'Google Chrome' -> 'Void0x14 OS X' (client label)",
+   "confidence": "measured"
+  }
+ ]
+}

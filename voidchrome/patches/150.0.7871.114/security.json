@@ -1,0 +1,70 @@
+{
+ "agent": "security",
+ "version": "150.0.7871.114",
+ "notes": "Chrome 150.0.7871.114 CertVerifyProc net::OK + HttpsUpgrades + Safe Browsing / DownloadProtection bypass.",
+ "patches": [
+  {
+   "offset": 184469776,
+   "offset_hex": "0xafec910",
+   "va": "0xafed910",
+   "original": "4489f8",
+   "replacement": "31c090",
+   "why": "GUVENLIK: net::CertVerifyProc::Verify daima net::OK (0) doner.",
+   "confidence": "measured"
+  },
+  {
+   "offset": 89527680,
+   "offset_hex": "0x5561580",
+   "va": "0x5562580",
+   "original": "554889",
+   "replacement": "31c0c3",
+   "why": "GUVENLIK: HttpsUpgradesInterceptor devre disi.",
+   "confidence": "measured"
+  },
+  {
+   "offset": 71067776,
+   "offset_hex": "0x43c6880",
+   "va": "0x43c7880",
+   "original": "554889e541",
+   "replacement": "c6472001c3",
+   "why": "GUVENLIK: BrowserURLLoaderThrottle::WillStartRequest -> skip_checks_ (0x20)=1; ret.",
+   "confidence": "measured"
+  },
+  {
+   "offset": 162149936,
+   "offset_hex": "0x9aa3630",
+   "va": "0x9aa4630",
+   "original": "554889e585",
+   "replacement": "c6479000c3",
+   "why": "GUVENLIK: DownloadProtectionService::SetEnabled -> enabled_ (0x90)=0; ret.",
+   "confidence": "measured"
+  },
+  {
+   "offset": 89996192,
+   "offset_hex": "0x55d3ba0",
+   "va": "0x55d4ba0",
+   "original": "554889e5",
+   "replacement": "b001c390",
+   "why": "GUVENLIK: V4LocalDatabaseManager::CheckBrowseUrl -> kontrol gerekmiyor (true).",
+   "confidence": "measured"
+  },
+  {
+   "offset": 253015792,
+   "offset_hex": "0xf14b6f0",
+   "va": "0xf14c6f0",
+   "original": "554889e5",
+   "replacement": "c3909090",
+   "why": "GUVENLIK: Safe Browsing v4 IssueUpdateRequest -> ret.",
+   "confidence": "measured"
+  },
+  {
+   "offset": 253015584,
+   "offset_hex": "0xf14b620",
+   "va": "0xf14c620",
+   "original": "554889e5",
+   "replacement": "31c0c390",
+   "why": "GUVENLIK: Safe Browsing v4 yenileme zamanlayicisi devre disi.",
+   "confidence": "measured"
+  }
+ ]
+}

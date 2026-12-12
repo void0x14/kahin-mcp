@@ -28,6 +28,23 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 DEFAULT_PATCH_DIR = SCRIPT_DIR / "patches"
 
 
+def resolve_versioned_patch_dir(binary_path: str, base_patch_dir: Path) -> Tuple[Optional[str], Path]:
+    """Auto-detect Chrome version from ELF rodata and select patches/<version>/ if present."""
+    if not base_patch_dir.is_dir():
+        return None, base_patch_dir
+    subdirs = [d for d in sorted(base_patch_dir.iterdir()) if d.is_dir() and any(d.glob("*.json"))]
+    if not subdirs:
+        return None, base_patch_dir
+    # Read first 64 MiB (covers entire .rodata on Chrome 130-170) to match exact version string
+    with open(binary_path, "rb") as f:
+        head = f.read(64 * 1024 * 1024)
+    for d in subdirs:
+        needle = b"\x00" + d.name.encode("ascii", "ignore") + b"\x00"
+        if needle in head:
+            return d.name, d
+    return None, base_patch_dir
+
+
 def parse_elf_pt_load(binary_path: str) -> List[Tuple[int, int, int, int]]:
     """Return list of (p_offset, p_vaddr, p_filesz, p_flags) for PT_LOAD segments."""
     with open(binary_path, "rb") as f:
@@ -360,7 +377,14 @@ def main() -> int:
     )
     args = ap.parse_args()
 
-    entries = load_patches(args.patches, Path(args.patch_dir))
+    base_dir = Path(args.patch_dir)
+    if args.patch_dir == str(DEFAULT_PATCH_DIR):
+        det_ver, resolved_dir = resolve_versioned_patch_dir(args.binary, base_dir)
+    else:
+        det_ver, resolved_dir = None, base_dir
+    if det_ver:
+        print(f"[VERSION] {args.binary} -> {det_ver} (patch_dir={resolved_dir})")
+    entries = load_patches(args.patches, resolved_dir)
     segs = parse_elf_pt_load(args.binary)
 
     if not args.live_only:

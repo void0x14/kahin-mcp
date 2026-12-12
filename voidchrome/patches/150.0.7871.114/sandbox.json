@@ -1,0 +1,214 @@
+{
+ "agent": "sandbox",
+ "version": "150.0.7871.114",
+ "notes": "Chrome 150.0.7871.114 tam bayraksiz sandbox / seccomp / userns / prctl / SUID bypass.",
+ "patches": [
+  {
+   "offset": 68402757,
+   "offset_hex": "0x413be45",
+   "va": "0x413ce45",
+   "original": "e8e6053d00",
+   "replacement": "b001909090",
+   "why": "SANDBOX: HasSwitch('no-sandbox') @ 0x413ce45 -> mov $1,%al",
+   "confidence": "measured"
+  },
+  {
+   "offset": 75631310,
+   "offset_hex": "0x4820ace",
+   "va": "0x4821ace",
+   "original": "e85db9ceff",
+   "replacement": "b001909090",
+   "why": "SANDBOX: HasSwitch('no-sandbox') @ 0x4821ace -> mov $1,%al",
+   "confidence": "measured"
+  },
+  {
+   "offset": 81473076,
+   "offset_hex": "0x4db2e34",
+   "va": "0x4db3e34",
+   "original": "e8f79575ff",
+   "replacement": "b001909090",
+   "why": "SANDBOX: HasSwitch('no-sandbox') @ 0x4db3e34 -> mov $1,%al",
+   "confidence": "measured"
+  },
+  {
+   "offset": 81476704,
+   "offset_hex": "0x4db3c60",
+   "va": "0x4db4c60",
+   "original": "e8cb8775ff",
+   "replacement": "b001909090",
+   "why": "SANDBOX: HasSwitch('no-sandbox') @ 0x4db4c60 -> mov $1,%al",
+   "confidence": "measured"
+  },
+  {
+   "offset": 81479745,
+   "offset_hex": "0x4db4841",
+   "va": "0x4db5841",
+   "original": "e8ea7b75ff",
+   "replacement": "b001909090",
+   "why": "SANDBOX: HasSwitch('no-sandbox') @ 0x4db5841 -> mov $1,%al",
+   "confidence": "measured"
+  },
+  {
+   "offset": 81482514,
+   "offset_hex": "0x4db5312",
+   "va": "0x4db6312",
+   "original": "e8197175ff",
+   "replacement": "b001909090",
+   "why": "SANDBOX: HasSwitch('no-sandbox') @ 0x4db6312 -> mov $1,%al",
+   "confidence": "measured"
+  },
+  {
+   "offset": 81483240,
+   "offset_hex": "0x4db55e8",
+   "va": "0x4db65e8",
+   "original": "e8436e75ff",
+   "replacement": "b001909090",
+   "why": "SANDBOX: HasSwitch('no-sandbox') @ 0x4db65e8 -> mov $1,%al",
+   "confidence": "measured"
+  },
+  {
+   "offset": 82568487,
+   "offset_hex": "0x4ebe527",
+   "va": "0x4ebf527",
+   "original": "e804df64ff",
+   "replacement": "b001909090",
+   "why": "SANDBOX: HasSwitch('no-sandbox') @ 0x4ebf527 -> mov $1,%al",
+   "confidence": "measured"
+  },
+  {
+   "offset": 83924615,
+   "offset_hex": "0x5009687",
+   "va": "0x500a687",
+   "original": "e8a42d50ff",
+   "replacement": "b001909090",
+   "why": "SANDBOX: HasSwitch('no-sandbox') @ 0x500a687 -> mov $1,%al",
+   "confidence": "measured"
+  },
+  {
+   "offset": 105563413,
+   "offset_hex": "0x64ac515",
+   "va": "0x64ad515",
+   "original": "e816ff05fe",
+   "replacement": "b001909090",
+   "why": "SANDBOX: HasSwitch('no-sandbox') @ 0x64ad515 -> mov $1,%al",
+   "confidence": "measured"
+  },
+  {
+   "offset": 105571794,
+   "offset_hex": "0x64ae5d2",
+   "va": "0x64af5d2",
+   "original": "e859de05fe",
+   "replacement": "b001909090",
+   "why": "SANDBOX: HasSwitch('no-sandbox') @ 0x64af5d2 -> mov $1,%al",
+   "confidence": "measured"
+  },
+  {
+   "offset": 81476000,
+   "offset_hex": "0x4db39a0",
+   "va": "0x4db49a0",
+   "original": "554889e5",
+   "replacement": "31c0c390",
+   "why": "SANDBOX: SandboxLinux::InitializeSandbox -> false (kNoSandbox yolu).",
+   "confidence": "measured"
+  },
+  {
+   "offset": 81484656,
+   "offset_hex": "0x4db5b70",
+   "va": "0x4db6b70",
+   "original": "554889e541574156",
+   "replacement": "c6471001c3909090",
+   "why": "SANDBOX: SandboxBPF::ApplyPolicy -> policy+0x10=1; ret (seccomp-BPF atlanir).",
+   "confidence": "measured"
+  },
+  {
+   "offset": 91839470,
+   "offset_hex": "0x5795bee",
+   "va": "0x5796bee",
+   "original": "e87d9f8d0a",
+   "replacement": "31c0909090",
+   "why": "SANDBOX: prctl(PR_SET_NO_NEW_PRIVS) #1 -> xor %eax,%eax.",
+   "confidence": "measured"
+  },
+  {
+   "offset": 81485522,
+   "offset_hex": "0x4db5ed2",
+   "va": "0x4db6ed2",
+   "original": "e8999c2b0b",
+   "replacement": "31c0909090",
+   "why": "SANDBOX: prctl(PR_SET_NO_NEW_PRIVS) #2 -> xor %eax,%eax.",
+   "confidence": "measured"
+  },
+  {
+   "offset": 77939424,
+   "offset_hex": "0x4a542e0",
+   "va": "0x4a552e0",
+   "original": "554889e54157",
+   "replacement": "b8ffffffffc3",
+   "why": "SANDBOX: NamespaceSandbox::ForkInNewPidNamespace -> -1.",
+   "confidence": "measured"
+  },
+  {
+   "offset": 202917648,
+   "offset_hex": "0xc184710",
+   "va": "0xc185710",
+   "original": "554889",
+   "replacement": "31c0c3",
+   "why": "SANDBOX: Credentials::MoveToNewUserNS #1 -> false.",
+   "confidence": "measured"
+  },
+  {
+   "offset": 81481744,
+   "offset_hex": "0x4db5010",
+   "va": "0x4db6010",
+   "original": "554889e5",
+   "replacement": "31c0c390",
+   "why": "SANDBOX: Credentials::MoveToNewUserNS #2 -> false.",
+   "confidence": "measured"
+  },
+  {
+   "offset": 202917472,
+   "offset_hex": "0xc184660",
+   "va": "0xc185660",
+   "original": "554889e5",
+   "replacement": "31c0c390",
+   "why": "SANDBOX: Credentials::HasAnyCapability -> false.",
+   "confidence": "measured"
+  },
+  {
+   "offset": 202917408,
+   "offset_hex": "0xc184620",
+   "va": "0xc185620",
+   "original": "554889e5",
+   "replacement": "b001c390",
+   "why": "SANDBOX: Credentials::SetCapabilities -> true.",
+   "confidence": "measured"
+  },
+  {
+   "offset": 202917136,
+   "offset_hex": "0xc184510",
+   "va": "0xc185510",
+   "original": "554889e5",
+   "replacement": "b001c390",
+   "why": "SANDBOX: Credentials::SetGidAndUidMaps -> true.",
+   "confidence": "measured"
+  },
+  {
+   "offset": 202943952,
+   "offset_hex": "0xc18add0",
+   "va": "0xc18bdd0",
+   "original": "554889e5",
+   "replacement": "31c0c390",
+   "why": "SANDBOX: SUID sandbox helper #1 -> false.",
+   "confidence": "measured"
+  },
+  {
+   "offset": 202944448,
+   "offset_hex": "0xc18afc0",
+   "va": "0xc18bfc0",
+   "original": "554889e5",
+   "replacement": "31c0c390",
+   "why": "SANDBOX: SUID sandbox helper #2 -> false.",
+   "confidence": "measured"
+  }
+ ]
+}

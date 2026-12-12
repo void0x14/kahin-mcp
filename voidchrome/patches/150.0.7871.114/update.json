@@ -1,0 +1,79 @@
+{
+ "agent": "update",
+ "version": "150.0.7871.114",
+ "notes": "Chrome 150.0.7871.114 Omaha / CRX / Component Updater ag ve zamanlayici bypass.",
+ "patches": [
+  {
+   "offset": 103912624,
+   "offset_hex": "0x63194b0",
+   "va": "0x631a4b0",
+   "original": "554889e541574156",
+   "replacement": "c390909090909090",
+   "why": "GUNCELLEME: RequestSender::SendInternal -> ret (Omaha istegi yok).",
+   "confidence": "measured"
+  },
+  {
+   "offset": 103911376,
+   "offset_hex": "0x6318fd0",
+   "va": "0x6319fd0",
+   "original": "554889e541574156",
+   "replacement": "c390909090909090",
+   "why": "GUNCELLEME: RequestSender::HandleSendError -> ret.",
+   "confidence": "measured"
+  },
+  {
+   "offset": 161206768,
+   "offset_hex": "0x99bd1f0",
+   "va": "0x99be1f0",
+   "original": "554889e541574156",
+   "replacement": "c390909090909090",
+   "why": "GUNCELLEME: BrowserProcessImpl::OnAutoupdateTimer -> ret.",
+   "confidence": "measured"
+  },
+  {
+   "offset": 208858192,
+   "offset_hex": "0xc72ec50",
+   "va": "0xc72fc50",
+   "original": "554889e5",
+   "replacement": "c3909090",
+   "why": "GUNCELLEME: CrxUpdateService::Start -> ret.",
+   "confidence": "measured"
+  },
+  {
+   "offset": 208858816,
+   "offset_hex": "0xc72eec0",
+   "va": "0xc72fec0",
+   "original": "554889e5",
+   "replacement": "31c0c390",
+   "why": "GUNCELLEME: CrxUpdateService::CheckForUpdates -> false.",
+   "confidence": "measured"
+  },
+  {
+   "offset": 104655824,
+   "offset_hex": "0x63cebd0",
+   "va": "0x63cfbd0",
+   "original": "554889e5",
+   "replacement": "c3909090",
+   "why": "GUNCELLEME: ExtensionUpdater::ScheduleNextCheck -> ret.",
+   "confidence": "measured"
+  },
+  {
+   "offset": 88680848,
+   "offset_hex": "0x5492990",
+   "va": "0x5493990",
+   "original": "554889e5",
+   "replacement": "c3909090",
+   "why": "GUNCELLEME: ExtensionDownloader::CreateManifestLoader -> ret.",
+   "confidence": "measured"
+  },
+  {
+   "offset": 156260384,
+   "offset_hex": "0x9505820",
+   "va": "0x9506820",
+   "original": "554889e5",
+   "replacement": "c3909090",
+   "why": "GUNCELLEME: ExtensionDownloader::StartExtensionLoader -> ret.",
+   "confidence": "measured"
+  }
+ ]
+}

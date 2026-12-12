@@ -1,17 +1,17 @@
 # VoidChrome & `external` Motoru
 
 VoidChrome, Kahin MCP'nin varsayılan `engine="external"` motoru için hazırlanmış,
-**bayraksız CDP** (`127.0.0.1:9222`) yayınlayan in-place yamalı Chrome (`157.0.8103.38`)
-çalışma ortamıdır. Kaynak yama seti, doğrulama betikleri ve sıfır-bağımlılıklı C CDP
+**bayraksız dinamik CDP** (bayraksız `127.0.0.1:9222`, `--remote-debugging-port=N` ile sınırsız paralel port) yayınlayan sürüm-farkındalı in-place yamalı Chrome (`150.0.7871.114` & `157.0.8103.38`)
+çalışma ortamıdır. Kaynak yama setleri, GPU/WebGL sanallaştırma motoru ve sıfır-bağımlılıklı C CDP
 istemcisi (`vc`) bu repoda [`voidchrome/`](../voidchrome/) altında tutulur.
 
 ## Ne Getirir?
 
 | Bileşen | Yol | Görev |
 |---|---|---|
-| **In-place binary yamaları (192 adet)** | [`voidchrome/patches/`](../voidchrome/patches/) | Bayraksız `127.0.0.1:9222` CDP + `DevToolsActivePort`, sandbox iptali, sertifika/SafeBrowsing/CRX imza bypass, otomatik güncelleme kapatma, `Void0x14 OS X` rebrand, `stealth.json` (bayrak yutma + V8 `Error` `stack`/`name`/`message` + `0x41db8da` non-string console nesne atlama + `setMaxCallStackSizeToCapture` `ret`). |
-| **Canlı Hot-Patcher (0 yeniden başlatma)** | [`voidchrome/hotpatch.py`](../voidchrome/hotpatch.py) | Hem diskteki `/opt/google/chrome/chrome` ikilisini hem açık tüm Chrome süreçlerinin belleğini (`/proc/<pid>/mem` + `SIGSTOP`/`SIGCONT`) kapatıp açmadan `apply` / `revert` / `status` ile günceller. |
-| **Sanal Ekran GPU & Profil Yöneticisi** | [`voidchrome/gpu/voidgpu.py`](../voidchrome/gpu/voidgpu.py), [`libvoidgpu.c`](../voidchrome/gpu/libvoidgpu.c), [`profiles.json`](../voidchrome/gpu/profiles.json) | Varsayılan `weston-x11` (`weston --backend=headless-backend.so --xwayland`, gerçek `/dev/dri/renderD128` donanım GPU + X11 core pointer `anyPointer: fine`) üzerinde her sanal ekrana rastgele/hedefe yönelik/özel 24 GPU profili ve benzersiz deterministik native `glReadPixels` (`SEED`) atar. |
+| **Sürüm-farkındalı in-place binary yamaları** | [`voidchrome/patches/`](../voidchrome/patches/) (`157.0.8103.38`), [`voidchrome/patches/150.0.7871.114/`](../voidchrome/patches/150.0.7871.114/) (`150.0.7871.114`, 53 yama) | Bayraksız `127.0.0.1:9222` + dinamik `--remote-debugging-port=N` + `DevToolsActivePort`, sandbox iptali, sertifika/SafeBrowsing/CRX imza bypass, otomatik güncelleme kapatma, `Void0x14 OS X` rebrand, `stealth.json` (bayrak yutma + V8 `Error` `stack`/`name`/`message` + non-string console nesne atlama + `setMaxCallStackSizeToCapture` `ret`). Her makine kendi yerel Chrome sürümünü ve yerel BoringSSL TLS el sıkışmasını korur. |
+| **Canlı Hot-Patcher (0 yeniden başlatma)** | [`voidchrome/hotpatch.py`](../voidchrome/hotpatch.py) | Hedef ikilinin ELF `.rodata` sürümünü otomatik algılar; diskteki `/opt/google/chrome/chrome` ikilisini ve eşleşen açık Chrome süreçlerinin belleğini (`/proc/<pid>/mem` + `SIGSTOP`/`SIGCONT`) kapatıp açmadan `apply` / `revert` / `status` ile günceller. |
+| **Sanal Ekran GPU & Profil Yöneticisi** | [`voidchrome/gpu/voidgpu.py`](../voidchrome/gpu/voidgpu.py), [`libvoidgpu.c`](../voidchrome/gpu/libvoidgpu.c), [`profiles.json`](../voidchrome/gpu/profiles.json), [`google-chrome-wrapper.sh`](../voidchrome/gpu/google-chrome-wrapper.sh) | Varsayılan `weston-x11` (gerçek `/dev/dri/renderD128` donanım GPU + X11 core pointer `anyPointer: fine`) ve sıfır-bayrak `Xvfb` otomatik düşüşü üzerinde **3.203 TechPowerUp GPU** veritabanından 25+ WebGL1/WebGL2 donanım limitini (`glGetString`, `glGetIntegerv`, `glGetInteger64v`, `glGetFloatv`, `glReadPixels`) tutarlı biçimde uygular; `--disable-gpu-process-crash-limit` ile sınırsız canlı `voidgpu switch` destekler ve Chrome 150 harici `libEGL.so`/`libGLESv2.so` ile çakışmaz. |
 | **Yama protokolü & envanteri** | [`voidchrome/PATCH_PROTOCOL.md`](../voidchrome/PATCH_PROTOCOL.md), [`voidchrome/PATCHES.md`](../voidchrome/PATCHES.md) | Eşit-uzunluklu in-place yama kuralları, ELF haritası ve 190 yamanın VA/offset dökümü. |
 | **Kahin `external` motoru** | [`kahin/the_twins/external.py`](../kahin/the_twins/external.py) | Dışarıda çalışan tarayıcının `127.0.0.1:9222` CDP ucuna doğrudan bağlanır; çocuk süreç başlatmaz, profil/fingerprint üretmez, `kahin_browser_stop` tarayıcıyı kapatmaz. |
 | **Sayfa durum/sinyal katmanı** | [`kahin/page_state.py`](../kahin/page_state.py) | `external` ve `mirage` arasında ortak sayfa durum modeli. |

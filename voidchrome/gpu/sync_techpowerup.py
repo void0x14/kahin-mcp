@@ -98,19 +98,27 @@ def format_renderer_and_limits(brand: str, name: str, chip: str, arch: str, gl_v
         full = clean_name if clean_name.lower().startswith("nvidia") else f"NVIDIA {clean_name}"
         renderer = f"{full}/PCIe/SSE2"
         if gl_ver >= 4.5 and any(k in al for k in ("blackwell", "ada", "ampere", "turing", "volta", "pascal")):
-            max_tex, unif, vary, pts = 32768, 4096, 31, 2047
+            max_tex, tex3d, samples, unif, vary, pts = 32768, 16384, 32, 4096, 31, 2047
         elif gl_ver >= 4.3:
-            max_tex, unif, vary, pts = 16384, 4096, 31, 1898
+            max_tex, tex3d, samples, unif, vary, pts = 16384, 2048, 16, 4096, 31, 1898
         else:
-            max_tex, unif, vary, pts = 8192, 1024, 15, 63
+            max_tex, tex3d, samples, unif, vary, pts = 8192, 2048, 8, 1024, 15, 63
         return "NVIDIA", renderer, {
             "max_texture_size": max_tex, "max_viewport_dim": max_tex, "max_renderbuffer_size": max_tex,
-            "max_cube_map_texture_size": max_tex, "max_vertex_attribs": 16,
+            "max_cube_map_texture_size": max_tex, "max_3d_texture_size": tex3d, "max_array_texture_layers": 2048,
+            "max_samples": samples, "max_color_attachments": 8, "max_draw_buffers": 8,
+            "max_vertex_attribs": 16,
             "max_texture_image_units": 32 if gl_ver >= 4.3 else 16,
             "max_vertex_texture_image_units": 32 if gl_ver >= 4.3 else 16,
             "max_combined_texture_image_units": 192 if gl_ver >= 4.3 else 80,
             "max_vertex_uniform_vectors": unif, "max_fragment_uniform_vectors": unif,
-            "max_varying_vectors": vary, "max_point_size": pts,
+            "max_varying_vectors": vary,
+            "max_uniform_buffer_bindings": 84 if gl_ver >= 4.3 else 36,
+            "max_uniform_block_size": 65536,
+            "max_vertex_uniform_blocks": 14 if gl_ver >= 4.3 else 12,
+            "max_fragment_uniform_blocks": 14 if gl_ver >= 4.3 else 12,
+            "max_combined_uniform_blocks": 70 if gl_ver >= 4.3 else 36,
+            "max_point_size": pts, "max_line_width": 10.0, "max_anisotropy": 16.0,
         }
 
     if bl in ("amd", "ati"):
@@ -118,22 +126,29 @@ def format_renderer_and_limits(brand: str, name: str, chip: str, arch: str, gl_v
         chip_tag = slugify(chip_clean).replace("-", "") if chip_clean else "gpu"
         if any(k in al for k in ("rdna", "gcn", "cdna")):
             drv = f"radeonsi, {chip_tag}, LLVM 19.1.7, DRM 3.59, 6.12.0"
-            max_tex, unif, vary, pts = 16384, 4096, 31, 2047
+            max_tex, tex3d, samples, unif, vary, pts = 16384, 2048, 8, 4096, 31, 2047
         elif "terascale" in al:
             drv = f"r600, {chip_tag}"
-            max_tex, unif, vary, pts = 16384, 1024, 31, 256
+            max_tex, tex3d, samples, unif, vary, pts = 16384, 2048, 8, 1024, 31, 256
         else:
             drv = chip_tag
-            max_tex, unif, vary, pts = 4096, 256, 15, 64
+            max_tex, tex3d, samples, unif, vary, pts = 4096, 2048, 4, 256, 15, 64
         renderer = f"{full} ({drv})"
         return ("AMD" if bl == "amd" else "ATI"), renderer, {
             "max_texture_size": max_tex, "max_viewport_dim": max_tex, "max_renderbuffer_size": max_tex,
-            "max_cube_map_texture_size": max_tex, "max_vertex_attribs": 16,
+            "max_cube_map_texture_size": max_tex, "max_3d_texture_size": tex3d, "max_array_texture_layers": 2048,
+            "max_samples": samples, "max_color_attachments": 8, "max_draw_buffers": 8,
+            "max_vertex_attribs": 16,
             "max_texture_image_units": 32 if gl_ver >= 4.5 else 16,
             "max_vertex_texture_image_units": 32 if gl_ver >= 4.5 else 16,
             "max_combined_texture_image_units": 192 if gl_ver >= 4.5 else 80,
             "max_vertex_uniform_vectors": unif, "max_fragment_uniform_vectors": unif,
-            "max_varying_vectors": vary, "max_point_size": pts,
+            "max_varying_vectors": vary,
+            "max_uniform_buffer_bindings": 72 if gl_ver >= 4.5 else 36,
+            "max_uniform_block_size": 65536,
+            "max_vertex_uniform_blocks": 12, "max_fragment_uniform_blocks": 12,
+            "max_combined_uniform_blocks": 60 if gl_ver >= 4.5 else 36,
+            "max_point_size": pts, "max_line_width": 8.0, "max_anisotropy": 16.0,
         }
 
     if bl == "intel":
@@ -142,23 +157,37 @@ def format_renderer_and_limits(brand: str, name: str, chip: str, arch: str, gl_v
         renderer = f"Mesa {full}{suffix}"
         max_tex = 16384 if gl_ver >= 4.3 else 8192
         unif = 4096 if gl_ver >= 4.5 else 1024
+        samples = 16 if gl_ver >= 4.5 else 8
         return "Intel", renderer, {
             "max_texture_size": max_tex, "max_viewport_dim": max_tex, "max_renderbuffer_size": max_tex,
-            "max_cube_map_texture_size": max_tex, "max_vertex_attribs": 16,
+            "max_cube_map_texture_size": max_tex, "max_3d_texture_size": 2048, "max_array_texture_layers": 2048,
+            "max_samples": samples, "max_color_attachments": 8, "max_draw_buffers": 8,
+            "max_vertex_attribs": 16,
             "max_texture_image_units": 32 if gl_ver >= 4.5 else 16,
             "max_vertex_texture_image_units": 32 if gl_ver >= 4.5 else 16,
             "max_combined_texture_image_units": 192 if gl_ver >= 4.5 else 80,
             "max_vertex_uniform_vectors": unif, "max_fragment_uniform_vectors": unif,
-            "max_varying_vectors": 32 if gl_ver >= 4.5 else 16, "max_point_size": 255,
+            "max_varying_vectors": 31 if gl_ver >= 4.5 else 15,
+            "max_uniform_buffer_bindings": 84 if gl_ver >= 4.5 else 36,
+            "max_uniform_block_size": 65536,
+            "max_vertex_uniform_blocks": 14 if gl_ver >= 4.5 else 12,
+            "max_fragment_uniform_blocks": 14 if gl_ver >= 4.5 else 12,
+            "max_combined_uniform_blocks": 70 if gl_ver >= 4.5 else 36,
+            "max_point_size": 255, "max_line_width": 7.375, "max_anisotropy": 16.0,
         }
 
     renderer = f"{b} {clean_name}" if not clean_name.lower().startswith(bl) else clean_name
     return b, renderer, {
         "max_texture_size": 8192, "max_viewport_dim": 8192, "max_renderbuffer_size": 8192,
-        "max_cube_map_texture_size": 8192, "max_vertex_attribs": 16, "max_texture_image_units": 16,
+        "max_cube_map_texture_size": 8192, "max_3d_texture_size": 2048, "max_array_texture_layers": 2048,
+        "max_samples": 4, "max_color_attachments": 8, "max_draw_buffers": 8,
+        "max_vertex_attribs": 16, "max_texture_image_units": 16,
         "max_vertex_texture_image_units": 16, "max_combined_texture_image_units": 80,
         "max_vertex_uniform_vectors": 1024, "max_fragment_uniform_vectors": 1024,
-        "max_varying_vectors": 16, "max_point_size": 255,
+        "max_varying_vectors": 15,
+        "max_uniform_buffer_bindings": 36, "max_uniform_block_size": 65536,
+        "max_vertex_uniform_blocks": 12, "max_fragment_uniform_blocks": 12, "max_combined_uniform_blocks": 36,
+        "max_point_size": 255, "max_line_width": 1.0, "max_anisotropy": 16.0,
     }
 
 
@@ -168,7 +197,7 @@ def main() -> int:
         urllib.request.urlretrieve(DATASET_URL, csv_path)
 
     profiles = []
-    seen_ids: dict[str, int] = {}
+    used_ids: set[str] = set()
     consumer_count = 0
     with csv_path.open(newline="", encoding="utf-8", errors="ignore") as f:
         for row in csv.DictReader(f):
@@ -191,14 +220,17 @@ def main() -> int:
             vendor, renderer, limits = format_renderer_and_limits(brand, name, chip, arch, gl_ver)
 
             base_id = slugify(f"{brand}-{name}")
-            if base_id in seen_ids:
-                seen_ids[base_id] += 1
-                pid = f"{base_id}-{year or seen_ids[base_id]}"
-                if pid in seen_ids:
-                    pid = f"{base_id}-{seen_ids[base_id]}"
-            else:
-                seen_ids[base_id] = 1
-                pid = base_id
+            pid = base_id
+            if pid in used_ids:
+                cand = f"{base_id}-{year}" if year else f"{base_id}-2"
+                if cand not in used_ids:
+                    pid = cand
+                else:
+                    n = 2
+                    while f"{base_id}-{n}" in used_ids:
+                        n += 1
+                    pid = f"{base_id}-{n}"
+            used_ids.add(pid)
 
             profiles.append({
                 "id": pid,

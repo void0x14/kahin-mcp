@@ -35,7 +35,7 @@ def cfg_path(disp: str) -> Path:
 def ensure_so() -> Path:
     if not SO_PATH.exists() or SRC_PATH.stat().st_mtime > SO_PATH.stat().st_mtime:
         subprocess.run(
-            ["gcc", "-shared", "-fPIC", "-O2", str(SRC_PATH), "-o", str(SO_PATH), "-ldl", "-pthread"],
+            ["gcc", "-shared", "-fPIC", "-O2", "-Wall", "-Wextra", str(SRC_PATH), "-o", str(SO_PATH), "-ldl", "-pthread"],
             check=True,
         )
     return SO_PATH
@@ -59,6 +59,11 @@ def select_profile(profiles: list[dict], profile_id: str | None, brand: str | No
             "max_viewport_dim": 16384,
             "max_renderbuffer_size": 16384,
             "max_cube_map_texture_size": 16384,
+            "max_3d_texture_size": 2048,
+            "max_array_texture_layers": 2048,
+            "max_samples": 8,
+            "max_color_attachments": 8,
+            "max_draw_buffers": 8,
             "max_vertex_attribs": 16,
             "max_texture_image_units": 32,
             "max_vertex_texture_image_units": 32,
@@ -66,7 +71,14 @@ def select_profile(profiles: list[dict], profile_id: str | None, brand: str | No
             "max_vertex_uniform_vectors": 4096,
             "max_fragment_uniform_vectors": 4096,
             "max_varying_vectors": 31,
+            "max_uniform_buffer_bindings": 72,
+            "max_uniform_block_size": 65536,
+            "max_vertex_uniform_blocks": 12,
+            "max_fragment_uniform_blocks": 12,
+            "max_combined_uniform_blocks": 60,
             "max_point_size": 2047,
+            "max_line_width": 8.0,
+            "max_anisotropy": 16.0,
         }
     if profile_id:
         for p in profiles:
@@ -112,6 +124,11 @@ def write_display_profile(disp: str, prof: dict, seed: int | None = None) -> tup
         f"MAX_VIEWPORT_DIM={prof.get('max_viewport_dim', 16384)}",
         f"MAX_RENDERBUFFER_SIZE={prof.get('max_renderbuffer_size', 16384)}",
         f"MAX_CUBE_MAP_TEXTURE_SIZE={prof.get('max_cube_map_texture_size', 16384)}",
+        f"MAX_3D_TEXTURE_SIZE={prof.get('max_3d_texture_size', 2048)}",
+        f"MAX_ARRAY_TEXTURE_LAYERS={prof.get('max_array_texture_layers', 2048)}",
+        f"MAX_SAMPLES={prof.get('max_samples', 8)}",
+        f"MAX_COLOR_ATTACHMENTS={prof.get('max_color_attachments', 8)}",
+        f"MAX_DRAW_BUFFERS={prof.get('max_draw_buffers', 8)}",
         f"MAX_VERTEX_ATTRIBS={prof.get('max_vertex_attribs', 16)}",
         f"MAX_TEXTURE_IMAGE_UNITS={prof.get('max_texture_image_units', 32)}",
         f"MAX_VERTEX_TEXTURE_IMAGE_UNITS={prof.get('max_vertex_texture_image_units', 32)}",
@@ -119,7 +136,14 @@ def write_display_profile(disp: str, prof: dict, seed: int | None = None) -> tup
         f"MAX_VERTEX_UNIFORM_VECTORS={prof.get('max_vertex_uniform_vectors', 4096)}",
         f"MAX_FRAGMENT_UNIFORM_VECTORS={prof.get('max_fragment_uniform_vectors', 4096)}",
         f"MAX_VARYING_VECTORS={prof.get('max_varying_vectors', 31)}",
+        f"MAX_UNIFORM_BUFFER_BINDINGS={prof.get('max_uniform_buffer_bindings', 72)}",
+        f"MAX_UNIFORM_BLOCK_SIZE={prof.get('max_uniform_block_size', 65536)}",
+        f"MAX_VERTEX_UNIFORM_BLOCKS={prof.get('max_vertex_uniform_blocks', 12)}",
+        f"MAX_FRAGMENT_UNIFORM_BLOCKS={prof.get('max_fragment_uniform_blocks', 12)}",
+        f"MAX_COMBINED_UNIFORM_BLOCKS={prof.get('max_combined_uniform_blocks', 60)}",
         f"MAX_POINT_SIZE={prof.get('max_point_size', 2047)}",
+        f"MAX_LINE_WIDTH={prof.get('max_line_width', 8.0)}",
+        f"MAX_ANISOTROPY={prof.get('max_anisotropy', 16.0)}",
     ]
     p.write_text("\n".join(lines) + "\n")
     return p, seed
@@ -204,17 +228,20 @@ def chrome_gpu_flags(backend: str = "weston-x11") -> list[str]:
             "--use-gl=angle",
             "--use-angle=gl-egl",
             "--ignore-gpu-blocklist",
+            "--disable-gpu-process-crash-limit",
         ]
     if backend == "weston-x11":
         return [
             "--use-gl=angle",
             "--use-angle=gl-egl",
             "--ignore-gpu-blocklist",
+            "--disable-gpu-process-crash-limit",
         ]
     return [
         "--use-gl=angle",
         "--use-angle=gl",
         "--ignore-gpu-blocklist",
+        "--disable-gpu-process-crash-limit",
     ]
 
 
@@ -261,6 +288,7 @@ def main() -> int:
     p_ln.add_argument("--seed", type=int, default=None, help="Deterministic WebGL pixel seed (0=off, omit=unique)")
     p_ln.add_argument("--user-data-dir", default=None, help="Chrome profile dir (default: /tmp/voidgpu-<display>)")
     p_ln.add_argument("--port", type=int, default=None, help="Explicit CDP port (default: 9222 via channel.json)")
+    p_ln.add_argument("--binary", default="/opt/google/chrome/chrome", help="Chrome binary path")
     p_ln.add_argument("--url", default="about:blank")
     p_ln.add_argument("--width", type=int, default=1920)
     p_ln.add_argument("--height", type=int, default=1080)
@@ -372,7 +400,7 @@ def main() -> int:
             env = build_launch_env(args.display, so)
         port_flag = [f"--remote-debugging-port={args.port}"] if args.port is not None else []
         c = subprocess.Popen(
-            ["/opt/google/chrome/chrome", f"--user-data-dir={user_data_dir}", "--no-first-run", "--no-default-browser-check",
+            [args.binary, f"--user-data-dir={user_data_dir}", "--no-first-run", "--no-default-browser-check",
              f"--window-size={min(args.width, 1440)},{min(args.height, 900)}"] + port_flag + chrome_gpu_flags(args.backend) + [args.url],
             env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         )

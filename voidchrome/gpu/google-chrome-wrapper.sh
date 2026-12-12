@@ -48,9 +48,9 @@ if [ -f "$HERE/libvoidgpu.so" ] && { [ "$_vg_is_virtual" = "1" ] || [ -f "$_vg_c
     done
     if [ "$_has_angle" = "0" ] && [ "$_vg_is_virtual" = "1" ]; then
         if [ -n "$DISPLAY" ] && command -v xdpyinfo >/dev/null 2>&1 && ! xdpyinfo -display "$DISPLAY" 2>/dev/null | grep -q "DRI3"; then
-            VOIDGPU_EXTRA_ARGS+=(--use-gl=angle --use-angle=gl --ignore-gpu-blocklist)
+            VOIDGPU_EXTRA_ARGS+=(--use-gl=angle --use-angle=gl --ignore-gpu-blocklist --disable-gpu-process-crash-limit)
         else
-            VOIDGPU_EXTRA_ARGS+=(--use-gl=angle --use-angle=gl-egl --ignore-gpu-blocklist)
+            VOIDGPU_EXTRA_ARGS+=(--use-gl=angle --use-angle=gl-egl --ignore-gpu-blocklist --disable-gpu-process-crash-limit)
         fi
     fi
 fi

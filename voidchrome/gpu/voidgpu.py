@@ -46,7 +46,8 @@ def load_profiles() -> list[dict]:
 
 
 def select_profile(profiles: list[dict], profile_id: str | None, brand: str | None, tier: str | None,
-                   custom_vendor: str | None, custom_renderer: str | None, is_random: bool) -> dict:
+                   custom_vendor: str | None, custom_renderer: str | None, is_random: bool,
+                   form: str | None = None, search: str | None = None, year_min: int | None = None) -> dict:
     if custom_vendor and custom_renderer:
         return {
             "id": "custom",
@@ -60,20 +61,41 @@ def select_profile(profiles: list[dict], profile_id: str | None, brand: str | No
             "max_cube_map_texture_size": 16384,
             "max_vertex_attribs": 16,
             "max_texture_image_units": 32,
+            "max_vertex_texture_image_units": 32,
             "max_combined_texture_image_units": 192,
+            "max_vertex_uniform_vectors": 4096,
+            "max_fragment_uniform_vectors": 4096,
+            "max_varying_vectors": 31,
+            "max_point_size": 2047,
         }
     if profile_id:
         for p in profiles:
             if p["id"] == profile_id:
+                return p
+        # Fallback: substring match on id/name
+        q = profile_id.lower()
+        for p in profiles:
+            if q in p["id"] or q in p.get("name", "").lower():
                 return p
         raise SystemExit(f"Unknown GPU profile: {profile_id}")
     pool = profiles
     if brand:
         pool = [p for p in pool if p["brand"].lower() == brand.lower()]
     if tier:
-        pool = [p for p in pool if p["tier"].lower() == tier.lower()]
+        pool = [p for p in pool if p.get("tier", "").lower() == tier.lower()]
+    if form:
+        pool = [p for p in pool if p.get("form", "").lower() == form.lower()]
+    if search:
+        q = search.lower()
+        pool = [p for p in pool if q in p["id"] or q in p.get("name", "").lower() or q in p.get("renderer", "").lower() or q in p.get("chip", "").lower()]
+    if year_min is not None:
+        pool = [p for p in pool if p.get("year", 0) >= year_min]
+    elif is_random and not search:
+        modern = [p for p in pool if p.get("year", 0) >= 2016 and p["brand"] in ("nvidia", "amd", "intel")]
+        if modern:
+            pool = modern
     if not pool:
-        raise SystemExit(f"No GPU profiles match brand={brand} tier={tier}")
+        raise SystemExit(f"No GPU profiles match filters (brand={brand}, tier={tier}, form={form}, search={search}, year_min={year_min})")
     return random.choice(pool) if (is_random or not profile_id) else pool[0]
 
 
@@ -200,16 +222,23 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="VoidChrome hardware-GPU virtual display & live profile manager")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
-    p_list = sub.add_parser("list", help="List available GPU profiles")
+    p_list = sub.add_parser("list", help="List available GPU profiles (3,203 TechPowerUp GPUs)")
     p_list.add_argument("--brand")
     p_list.add_argument("--tier")
+    p_list.add_argument("--form")
+    p_list.add_argument("--search")
+    p_list.add_argument("--year-min", type=int, default=None)
+    p_list.add_argument("--limit", type=int, default=40, help="Max rows to print (0 = all)")
 
     for name in ("assign", "switch"):
         p_as = sub.add_parser(name, help="Assign or live-switch a GPU profile for a display")
         p_as.add_argument("display", help="Display/socket name, e.g. vc-01 or :98")
-        p_as.add_argument("--profile", help="Profile ID from profiles.json")
-        p_as.add_argument("--brand", help="Filter by brand (nvidia|amd|intel)")
+        p_as.add_argument("--profile", help="Profile ID or substring from profiles.json")
+        p_as.add_argument("--brand", help="Filter by brand (nvidia|amd|intel|ati|...)")
         p_as.add_argument("--tier", help="Filter by tier (high|mid|entry)")
+        p_as.add_argument("--form", help="Filter by form (desktop|laptop|igpu)")
+        p_as.add_argument("--search", help="Substring search across name/chip/renderer")
+        p_as.add_argument("--year-min", type=int, default=None, help="Minimum release year (0 = all 1986-2026)")
         p_as.add_argument("--random", action="store_true", help="Pick randomly from matching pool")
         p_as.add_argument("--custom", nargs=2, metavar=("VENDOR", "RENDERER"), help="Custom vendor + renderer")
         p_as.add_argument("--seed", type=int, default=None, help="Deterministic WebGL pixel seed (0=off, omit=unique)")
@@ -221,9 +250,12 @@ def main() -> int:
     p_ln = sub.add_parser("launch", help="Launch hardware-GPU virtual display (weston --xwayland /dev/dri/renderD128) + VoidChrome")
     p_ln.add_argument("display", help="Virtual display/socket name, e.g. vc-01 (weston-x11/weston) or :98 (xvfb)")
     p_ln.add_argument("--backend", choices=["weston-x11", "weston", "xvfb"], default="weston-x11", help="Default: weston-x11 (real hardware GPU + X11 core pointer)")
-    p_ln.add_argument("--profile", help="GPU profile ID")
-    p_ln.add_argument("--brand", help="Filter by brand (nvidia|amd|intel)")
+    p_ln.add_argument("--profile", help="GPU profile ID or substring")
+    p_ln.add_argument("--brand", help="Filter by brand (nvidia|amd|intel|ati|...)")
     p_ln.add_argument("--tier", help="Filter by tier (high|mid|entry)")
+    p_ln.add_argument("--form", help="Filter by form (desktop|laptop|igpu)")
+    p_ln.add_argument("--search", help="Substring search across name/chip/renderer")
+    p_ln.add_argument("--year-min", type=int, default=None, help="Minimum release year (0 = all 1986-2026)")
     p_ln.add_argument("--random", action="store_true", help="Pick random GPU profile")
     p_ln.add_argument("--custom", nargs=2, metavar=("VENDOR", "RENDERER"))
     p_ln.add_argument("--seed", type=int, default=None, help="Deterministic WebGL pixel seed (0=off, omit=unique)")
@@ -242,12 +274,25 @@ def main() -> int:
 
     profiles = load_profiles()
     if args.cmd == "list":
+        matched = []
         for p in profiles:
             if args.brand and p["brand"] != args.brand.lower():
                 continue
-            if args.tier and p["tier"] != args.tier.lower():
+            if args.tier and p.get("tier") != args.tier.lower():
                 continue
-            print(f"{p['id']:22s} [{p['brand']:6s}/{p['tier']:5s}] {p['vendor']} | {p['renderer']}")
+            if args.form and p.get("form") != args.form.lower():
+                continue
+            if args.year_min is not None and p.get("year", 0) < args.year_min:
+                continue
+            if args.search:
+                q = args.search.lower()
+                if q not in p["id"] and q not in p.get("name", "").lower() and q not in p.get("renderer", "").lower():
+                    continue
+            matched.append(p)
+        print(f"Total matching: {len(matched)} / {len(profiles)} (TechPowerUp DB)")
+        shown = matched if args.limit == 0 else matched[:args.limit]
+        for p in shown:
+            print(f"{p['id']:36s} [{p['brand']:6s}/{p.get('form','?'):7s}/{p.get('tier','?'):5s}/{p.get('year',0):4d}] {p['vendor']} | {p['renderer']}")
         return 0
 
     if args.cmd == "status":
@@ -261,7 +306,8 @@ def main() -> int:
     if args.cmd in ("assign", "switch"):
         ensure_so()
         cv, cr = (args.custom[0], args.custom[1]) if args.custom else (None, None)
-        prof = select_profile(profiles, args.profile, args.brand, args.tier, cv, cr, args.random)
+        prof = select_profile(profiles, args.profile, args.brand, args.tier, cv, cr, args.random,
+                              form=args.form, search=args.search, year_min=args.year_min)
         p, seed = write_display_profile(args.display, prof, args.seed)
         respawned = [] if (args.cmd == "assign" or args.no_respawn) else respawn_gpu_for_display(args.display)
         print(json.dumps({
@@ -270,6 +316,7 @@ def main() -> int:
             "profile": prof["id"],
             "vendor": prof["vendor"],
             "renderer": prof["renderer"],
+            "year": prof.get("year", 0),
             "seed": seed,
             "respawned_gpu_pids": respawned,
         }, indent=2))
@@ -278,7 +325,8 @@ def main() -> int:
     if args.cmd == "launch":
         so = ensure_so()
         cv, cr = (args.custom[0], args.custom[1]) if args.custom else (None, None)
-        prof = select_profile(profiles, args.profile, args.brand, args.tier, cv, cr, args.random or not args.profile)
+        prof = select_profile(profiles, args.profile, args.brand, args.tier, cv, cr, args.random or not args.profile,
+                              form=args.form, search=args.search, year_min=args.year_min)
         cfg, seed = write_display_profile(args.display, prof, args.seed)
         Path(args.user_data_dir).mkdir(parents=True, exist_ok=True)
         x_disp = None

@@ -1,0 +1,47 @@
+{
+ "agent": "stealth",
+ "target": "/home/void0x14/voidchrome/bin/chrome",
+ "notes": "Otomasyon bayraklarini sessizce yutma (--enable-automation, AutomationControlled) ve V8 Inspector Runtime.enable Error.prepareStackTrace CDP sizintisini (descriptionForError) kokten kapatma.",
+ "patches": [
+  {
+   "offset": 41949584,
+   "offset_hex": "0x2801990",
+   "va": "0x2801990",
+   "original": "65",
+   "replacement": "78",
+   "why": "STEALTH: switches::kEnableAutomation ('enable-automation' -> 'xnable-automation'). Herhangi bir ajan --enable-automation gecse bile 14 cagiranin tamaminda navigator.webdriver=false kalir, otomasyon infobar cikmaz ve bayrak sessizce yutulur.",
+   "evidence": "0x2801990 rodata string (14 RIP-relative LEA xref across browser+renderer+blink)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 51209012,
+   "offset_hex": "0x30d6334",
+   "va": "0x30d6334",
+   "original": "41",
+   "replacement": "58",
+   "why": "STEALTH: RuntimeEnabledFeatures 'AutomationControlled' -> 'XutomationControlled'. --enable-blink-features=AutomationControlled ile webdriver acilmasini engeller.",
+   "evidence": "0x30d6334 rodata feature table string",
+   "confidence": "measured"
+  },
+  {
+   "offset": 155947889,
+   "offset_hex": "0x94b9371",
+   "va": "0x94ba371",
+   "original": "e86a480000",
+   "replacement": "31c0909090",
+   "why": "STEALTH/CDP: v8_inspector descriptionForError icinde getPropertyWithoutSideEffects(context, error, 'stack') cagrisi (0x94bebe0) xor eax,eax ile atlanir -> je 0x94ba481 temizce 'stack' String16'yi serbest birakip 'name'+'message' yoluna duser. Runtime.enable aktifken console.log/debug/dir(new Error()) Error.prepareStackTrace tetiklemez; normal JS err.stack bozulmaz.",
+   "evidence": "VA 0x94ba347 lea 'stack' (0x1cf8be2) | 0x94ba371 call 0x94bebe0 | 0x94ba376 test rax,rax | 0x94ba379 je 0x94ba481",
+   "confidence": "measured"
+  },
+  {
+   "offset": 69052778,
+   "offset_hex": "0x41da96a",
+   "va": "0x41db96a",
+   "original": "448b8530ffffff",
+   "replacement": "4531c090909090",
+   "why": "STEALTH/CDP: V8ConsoleMessage::reportToFrontend icinde session->wrapObject(..., generatePreview) cagrisinda generatePreview=0 (xor r8d,r8d) yapilir. ObjectMirror::buildObjectPreview icindeki Error 'stack' ve ozellik-getter yan etki sizintilarini kokten keser; Runtime.enable ve consoleAPICalled bozulmaz.",
+   "evidence": "VA 0x41db950 lea 'console' (0x1db70e5) | 0x41db96a mov -0xd0(%rbp),%r8d | 0x41db971 call 0x41dca00 (wrapObject)",
+   "confidence": "measured"
+  }
+ ]
+}

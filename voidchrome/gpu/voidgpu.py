@@ -91,7 +91,7 @@ def select_profile(profiles: list[dict], profile_id: str | None, brand: str | No
     if year_min is not None:
         pool = [p for p in pool if p.get("year", 0) >= year_min]
     elif is_random and not search:
-        modern = [p for p in pool if p.get("year", 0) >= 2016 and p["brand"] in ("nvidia", "amd", "intel")]
+        modern = [p for p in pool if p.get("consumer_webgl2", False)]
         if modern:
             pool = modern
     if not pool:

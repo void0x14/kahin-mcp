@@ -41,11 +41,18 @@ if [ -f "$HERE/libvoidgpu.so" ] && { [ "$_vg_is_virtual" = "1" ] || [ -f "$_vg_c
         *":$HERE/libvoidgpu.so:"*) ;;
         *) export LD_PRELOAD="${HERE}/libvoidgpu.so${LD_PRELOAD:+:$LD_PRELOAD}" ;;
     esac
-    # Auto-select ANGLE backend if caller did not explicitly pass --use-angle
+    # Auto-select ANGLE backend & avoid D-Bus keyring deadlock on virtual displays
     _has_angle=0
+    _has_pw=0
     for _a in "$@"; do
-        case "$_a" in --use-angle=*|--use-gl=*) _has_angle=1 ;; esac
+        case "$_a" in
+            --use-angle=*|--use-gl=*) _has_angle=1 ;;
+            --password-store=*) _has_pw=1 ;;
+        esac
     done
+    if [ "$_has_pw" = "0" ] && [ "$_vg_is_virtual" = "1" ]; then
+        VOIDGPU_EXTRA_ARGS+=(--password-store=basic)
+    fi
     if [ "$_has_angle" = "0" ] && [ "$_vg_is_virtual" = "1" ]; then
         if [ -n "$DISPLAY" ] && command -v xdpyinfo >/dev/null 2>&1 && ! xdpyinfo -display "$DISPLAY" 2>/dev/null | grep -q "DRI3"; then
             VOIDGPU_EXTRA_ARGS+=(--use-gl=angle --use-angle=gl --ignore-gpu-blocklist --disable-gpu-process-crash-limit)

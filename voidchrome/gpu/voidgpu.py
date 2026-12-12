@@ -401,6 +401,7 @@ def main() -> int:
         port_flag = [f"--remote-debugging-port={args.port}"] if args.port is not None else []
         c = subprocess.Popen(
             [args.binary, f"--user-data-dir={user_data_dir}", "--no-first-run", "--no-default-browser-check",
+             "--password-store=basic",
              f"--window-size={min(args.width, 1440)},{min(args.height, 900)}"] + port_flag + chrome_gpu_flags(args.backend) + [args.url],
             env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         )

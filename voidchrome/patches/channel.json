@@ -17,20 +17,10 @@
    "offset": 121388257,
    "offset_hex": "0x73c3ce1",
    "va": "0x73c4ce1",
-   "original": "84c00f843b010000",
-   "replacement": "b001909090909090",
-   "why": "KONTROL KANALI: ParsePort sonucu dogrulanmaz -> \"--remote-debugging-port\" bayragi olmasa da port yolu secilir.",
-   "evidence": "73c4ca3: lea \"remote-debugging-port\" | 73c4cb5: call GetSwitchValueASCII | 73c4cdc: call ParsePort | 73c4ce1: test al,al | 73c4ce3: je 73c4e24 (port yolu atlanir)",
-   "confidence": "measured"
-  },
-  {
-   "offset": 121388265,
-   "offset_hex": "0x73c3ce9",
-   "va": "0x73c4ce9",
-   "original": "448bbdd0feffff",
-   "replacement": "41bf0624000090",
-   "why": "KONTROL KANALI: Dinamik port yerine sabit port 9222 kullanilir (0x2406). Boylece kahin her zaman 127.0.0.1:9222 adresine baglanir.",
-   "evidence": "73c4ce9: mov -0x130(%rbp),%r15d | 73c4cf0: cmp $0xffff,%r15d | 73c4d17: test %r15d,%r15d (port==0 mu)",
+   "original": "84c00f843b010000448bbdd0feffff4181ffffff00000f8727010000",
+   "replacement": "41bf0624000084c07407448bbdd0feffff4181e7ffff000090909090",
+   "why": "KONTROL KANALI: --remote-debugging-port verilmezse varsayilan 9222 acilir; acik port verilirse (orn. 9235 veya 0) o port kullanilir -> sinirsiz paralel Chrome + sanal ekran ayni anda yonetilir.",
+   "evidence": "73c4ce1: mov $0x2406,%r15d; test %al,%al; je +7; mov -0x130(%rbp),%r15d; and $0xffff,%r15d; nop*4 (28 bytes -> 73c4cfd)",
    "confidence": "measured"
   },
   {

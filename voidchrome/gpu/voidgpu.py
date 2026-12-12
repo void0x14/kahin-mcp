@@ -259,7 +259,8 @@ def main() -> int:
     p_ln.add_argument("--random", action="store_true", help="Pick random GPU profile")
     p_ln.add_argument("--custom", nargs=2, metavar=("VENDOR", "RENDERER"))
     p_ln.add_argument("--seed", type=int, default=None, help="Deterministic WebGL pixel seed (0=off, omit=unique)")
-    p_ln.add_argument("--user-data-dir", required=True)
+    p_ln.add_argument("--user-data-dir", default=None, help="Chrome profile dir (default: /tmp/voidgpu-<display>)")
+    p_ln.add_argument("--port", type=int, default=None, help="Explicit CDP port (default: 9222 via channel.json)")
     p_ln.add_argument("--url", default="about:blank")
     p_ln.add_argument("--width", type=int, default=1920)
     p_ln.add_argument("--height", type=int, default=1080)
@@ -328,7 +329,8 @@ def main() -> int:
         prof = select_profile(profiles, args.profile, args.brand, args.tier, cv, cr, args.random or not args.profile,
                               form=args.form, search=args.search, year_min=args.year_min)
         cfg, seed = write_display_profile(args.display, prof, args.seed)
-        Path(args.user_data_dir).mkdir(parents=True, exist_ok=True)
+        user_data_dir = args.user_data_dir or f"/tmp/voidgpu-{re.sub(r'[^A-Za-z0-9_.-]+', '_', args.display)}"
+        Path(user_data_dir).mkdir(parents=True, exist_ok=True)
         x_disp = None
         if args.backend == "weston-x11":
             rt = os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
@@ -368,13 +370,15 @@ def main() -> int:
             )
             time.sleep(0.5)
             env = build_launch_env(args.display, so)
+        port_flag = [f"--remote-debugging-port={args.port}"] if args.port is not None else []
         c = subprocess.Popen(
-            ["/opt/google/chrome/chrome", f"--user-data-dir={args.user_data_dir}", "--no-first-run", "--no-default-browser-check",
-             f"--window-size={min(args.width, 1440)},{min(args.height, 900)}"] + chrome_gpu_flags(args.backend) + [args.url],
+            ["/opt/google/chrome/chrome", f"--user-data-dir={user_data_dir}", "--no-first-run", "--no-default-browser-check",
+             f"--window-size={min(args.width, 1440)},{min(args.height, 900)}"] + port_flag + chrome_gpu_flags(args.backend) + [args.url],
             env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         )
         print(json.dumps({
             "backend": args.backend, "display": args.display, "x11_display": x_disp, "display_pid": w.pid, "chrome_pid": c.pid,
+            "port": args.port or 9222, "user_data_dir": user_data_dir,
             "profile": prof["id"], "vendor": prof["vendor"], "renderer": prof["renderer"], "seed": seed, "config": str(cfg),
         }, indent=2))
         return 0

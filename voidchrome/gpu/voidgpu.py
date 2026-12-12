@@ -8,7 +8,7 @@ import random
 import re
 import signal
 import subprocess
-import sys
+import time
 from pathlib import Path
 
 GPU_DIR = Path(__file__).resolve().parent
@@ -99,6 +99,7 @@ def respawn_gpu_for_display(disp: str) -> list[int]:
     killed = []
     want_cfg = f"VOIDGPU_CONFIG={cfg_path(disp)}"
     want_disp = f"DISPLAY={disp}"
+    want_wl = f"WAYLAND_DISPLAY={disp}"
     for env_file in glob.glob("/proc/[0-9]*/environ"):
         pid = int(env_file.split("/")[2])
         try:
@@ -106,7 +107,7 @@ def respawn_gpu_for_display(disp: str) -> list[int]:
             if "--type=gpu-process" not in cmd:
                 continue
             env_raw = Path(env_file).read_bytes().decode("utf-8", "ignore").split("\x00")
-            if want_disp in env_raw or want_cfg in env_raw:
+            if want_disp in env_raw or want_wl in env_raw or want_cfg in env_raw:
                 os.kill(pid, signal.SIGTERM)
                 killed.append(pid)
         except Exception:
@@ -120,6 +121,17 @@ def build_launch_env(disp: str, so_path: Path) -> dict[str, str]:
     prev = env.get("LD_PRELOAD", "").strip()
     env["LD_PRELOAD"] = f"{so_path}:{prev}" if prev else str(so_path)
     env["VOIDGPU_CONFIG"] = str(cfg_path(disp))
+    return env
+
+
+def build_wayland_env(sock: str, so_path: Path) -> dict[str, str]:
+    env = os.environ.copy()
+    env["XDG_RUNTIME_DIR"] = env.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
+    env["WAYLAND_DISPLAY"] = sock
+    env.pop("DISPLAY", None)
+    prev = env.get("LD_PRELOAD", "").strip()
+    env["LD_PRELOAD"] = f"{so_path}:{prev}" if prev else str(so_path)
+    env["VOIDGPU_CONFIG"] = str(cfg_path(sock))
     return env
 
 
@@ -138,19 +150,8 @@ def chrome_gpu_flags(backend: str = "weston") -> list[str]:
     ]
 
 
-def build_wayland_env(sock: str, so_path: Path) -> dict[str, str]:
-    env = os.environ.copy()
-    env["XDG_RUNTIME_DIR"] = env.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
-    env["WAYLAND_DISPLAY"] = sock
-    env.pop("DISPLAY", None)
-    prev = env.get("LD_PRELOAD", "").strip()
-    env["LD_PRELOAD"] = f"{so_path}:{prev}" if prev else str(so_path)
-    env["VOIDGPU_CONFIG"] = str(cfg_path(sock))
-    return env
-
-
 def main() -> int:
-    ap = argparse.ArgumentParser(description="VoidChrome virtual-display GPU allocator & live switcher")
+    ap = argparse.ArgumentParser(description="VoidChrome hardware-GPU virtual display & live profile manager")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     p_list = sub.add_parser("list", help="List available GPU profiles")
@@ -159,7 +160,7 @@ def main() -> int:
 
     for name in ("assign", "switch"):
         p_as = sub.add_parser(name, help="Assign or live-switch a GPU profile for a display")
-        p_as.add_argument("display", help="X11 display, e.g. :98 or :99")
+        p_as.add_argument("display", help="Display/socket name, e.g. vc-01 or :98")
         p_as.add_argument("--profile", help="Profile ID from profiles.json")
         p_as.add_argument("--brand", help="Filter by brand (nvidia|amd|intel)")
         p_as.add_argument("--tier", help="Filter by tier (high|mid|entry)")
@@ -169,6 +170,19 @@ def main() -> int:
 
     p_st = sub.add_parser("status", help="Show active display GPU assignments")
     p_st.add_argument("display", nargs="?")
+
+    p_ln = sub.add_parser("launch", help="Launch hardware-GPU virtual display (weston /dev/dri/renderD128) + VoidChrome")
+    p_ln.add_argument("display", help="Virtual display/socket name, e.g. vc-01 (weston) or :98 (xvfb)")
+    p_ln.add_argument("--backend", choices=["weston", "xvfb"], default="weston", help="Default: weston (real hardware GPU)")
+    p_ln.add_argument("--profile", help="GPU profile ID")
+    p_ln.add_argument("--brand", help="Filter by brand (nvidia|amd|intel)")
+    p_ln.add_argument("--tier", help="Filter by tier (high|mid|entry)")
+    p_ln.add_argument("--random", action="store_true", help="Pick random GPU profile")
+    p_ln.add_argument("--custom", nargs=2, metavar=("VENDOR", "RENDERER"))
+    p_ln.add_argument("--user-data-dir", required=True)
+    p_ln.add_argument("--url", default="about:blank")
+    p_ln.add_argument("--width", type=int, default=1920)
+    p_ln.add_argument("--height", type=int, default=1080)
 
     sub.add_parser("build", help="Compile libvoidgpu.so")
 
@@ -209,6 +223,39 @@ def main() -> int:
             "vendor": prof["vendor"],
             "renderer": prof["renderer"],
             "respawned_gpu_pids": respawned,
+        }, indent=2))
+        return 0
+
+    if args.cmd == "launch":
+        so = ensure_so()
+        cv, cr = (args.custom[0], args.custom[1]) if args.custom else (None, None)
+        prof = select_profile(profiles, args.profile, args.brand, args.tier, cv, cr, args.random or not args.profile)
+        cfg = write_display_profile(args.display, prof)
+        Path(args.user_data_dir).mkdir(parents=True, exist_ok=True)
+        if args.backend == "weston":
+            rt = os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
+            w_env = os.environ.copy()
+            w_env["XDG_RUNTIME_DIR"] = rt
+            w = subprocess.Popen(
+                ["weston", "--backend=headless-backend.so", f"--width={args.width}", f"--height={args.height}", f"--socket={args.display}"],
+                env=w_env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )
+            env = build_wayland_env(args.display, so)
+        else:
+            w = subprocess.Popen(
+                ["Xvfb", args.display, "-screen", "0", f"{args.width}x{args.height}x24", "+extension", "GLX", "+render", "-noreset"],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )
+            env = build_launch_env(args.display, so)
+        time.sleep(0.6)
+        c = subprocess.Popen(
+            ["/opt/google/chrome/chrome", f"--user-data-dir={args.user_data_dir}", "--no-first-run", "--no-default-browser-check",
+             f"--window-size={min(args.width, 1440)},{min(args.height, 900)}"] + chrome_gpu_flags(args.backend) + [args.url],
+            env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+        print(json.dumps({
+            "backend": args.backend, "display": args.display, "display_pid": w.pid, "chrome_pid": c.pid,
+            "profile": prof["id"], "vendor": prof["vendor"], "renderer": prof["renderer"], "config": str(cfg),
         }, indent=2))
         return 0
 

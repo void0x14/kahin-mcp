@@ -16,7 +16,7 @@ AI modeller Chrome'un içine girip sayfa gezip kod çalıştırabilir ama CDP'yi
 
 56 domain, 667 komut, 237 event, 609 type — Chrome 148 protokolü gömülü.
 
-## 165 Tool · 5 Kategori Ailesi · 2 Engine
+## 165 Tool · 5 Kategori Ailesi · 3 Engine (`external` · `mirage` · `shadow`)
 
 Tool'lar engine-ayrımlı kategori dosyalarında (`kahin/tools/`): paylaşılan çekirdek + Obscura + Camoufox aileleri.
 
@@ -95,11 +95,27 @@ Gerisini AI halleder. Ama dilersen tool'ları direkt de çağırabilirsin:
 → kahin_error_decode(error_code=-32601) → hatayı çözümler
 ```
 
-`kahin_browser_start` varsayılan olarak Camoufox/Mirage başlatır. Shadow
-yalnızca hızlı, görsel olmayan CDP işleri için açıkça seçilir; screenshot,
-mobile viewport, screencast, upload veya accessibility isteyen bir tool,
-Shadow'ı Kahin içinde Camoufox'a yükseltir. Ajanın başka bir otomasyon
-kütüphanesine geçmesi gerekmez.
+`kahin_browser_start` varsayılan olarak **external** motorunu başlatır: dışarıda
+zaten çalışan bir tarayıcının CDP ucuna bağlanır (Void0x14 yamalı Chrome
+bayraksız olarak `127.0.0.1:9222` yayınlar), hiçbir alt süreç başlatmaz,
+fingerprint üretmez, profil yaratmaz ve `kahin_browser_stop` o tarayıcıyı
+kapatmaz — yalnızca CDP oturumunu düşürür. Profil kullanıcının olduğu için
+`external` yalnızca `mode="ağırbaş"` kabul eder; `keş` reddedilir.
+VoidChrome yama seti (184 in-place yama), sıfır-bağımlılıklı C CDP istemcisi
+(`vc`) ve kurulum detayları: [VoidChrome & `external` kılavuzu](docs/voidchrome.md) · [`voidchrome/`](voidchrome/).
+
+`engine="mirage"` açıkça seçildiğinde Kahin kendi izole Camoufox/Firefox
+tarayıcısını başlatır: fingerprint kimliği, insansı girdi, proxy/geo hizalama
+ve başa baş rotasyon bu yolda yaşar. Shadow yalnızca hızlı, görsel olmayan
+CDP işleri için açıkça seçilir; screenshot, mobile viewport, screencast, upload
+veya accessibility isteyen bir tool, Shadow'ı Kahin içinde Camoufox'a
+yükseltir. Ajanın başka bir otomasyon kütüphanesine geçmesi gerekmez.
+
+Antidetect (BrowserForge fingerprint) varsayılan olarak **kapalıdır**
+(`KAHIN_ANTIDETECT=1`): Mirage açılışı `launch_options()` çağırmaz, çocuk
+sürece hiç `CAMOU_CONFIG_*` yazılmaz ve tarayıcı gerçek `navigator`/`screen`
+değerlerini bildirir. Kimlik üretilmez, döndürülmez, sabitlenmez.
+`KAHIN_ANTIDETECT=0` ile spoofing katmanı geri açılır.
 
 `mode` zorunludur ve iki durum modundan biri seçilir. Her iki mod da istenildiği
 gibi çalıştırılır; seçim kullanıcınındır:
@@ -200,7 +216,7 @@ mcp · orjson · Levenshtein · websockets · httpx · camoufox · Pillow · pyd
 
 | Port | Kimin | Kullanma |
 |------|-------|----------|
-| 9222 | Chrome DevTools | RESERVED |
+| 9222 | VoidChrome / Chrome DevTools (`external` varsayılan ucu) | BAYRAKSIZ CDP |
 | 9240 | Kusatma Engine | RESERVED |
 | 9241 | Eski Shadow/Obscura sabit portu | Varsayılan olarak kullanılmaz |
 | — | Mirage/Camoufox | TCP portu yok; Juggler stdio pipe kullanır |
@@ -233,17 +249,23 @@ oracle.py               → MCP server (bootstrap: mcp instance + engine lifecyc
     engine.py           → engine_health + engine_stats
   _healer.py            → Hata yönetimi, loglama, kendini onarma
   the_source/architect  → CDP şema motoru (56 domain, 667 komut)
+  the_twins/external    → External engine (bayraksız VoidChrome / dış CDP 127.0.0.1:9222)
   the_twins/shadow      → Obscura engine (gerçek Obscura binary, WebSocket CDP)
   the_twins/mirage      → Mirage engine (Zig sidecar, Juggler native pipe, stealth)
   the_twins/chassis     → Ortak engine arayüzü (abstract: call/is_alive/on_death)
+  page_state.py         → Motorlar arası ortak sayfa durum modeli
   residual_self/fate    → Pattern DB (öğrenme, sorgulama, önerme)
 camoufox-harness/       → Zig sidecar (Juggler protocol, vendor binary gömülü)
+voidchrome/             → VoidChrome in-place binary yama seti (184 yama), analiz betikleri ve C CDP istemcisi (`agent/vc.c`)
 ```
 
 ---
 
 ## 🗺️ Yol Haritası
 
+- [x] **VoidChrome & `external` motoru** — 184 in-place binary yama ([`voidchrome/`](voidchrome/)), bayraksız `127.0.0.1:9222` CDP, indirme `SIGSEGV` düzeltmesi (`security10.json`), sıfır-bağımlılıklı C CDP istemcisi (`vc`) ve `engine="external"` varsayılan akışı ([docs/voidchrome.md](docs/voidchrome.md))
+- [ ] **Chrome == Firefox birleşik protokol paritesi** — VoidChrome (CDP / `external`) ile Camoufox-Firefox (Juggler / `mirage`) arasında ortak protokol/eylem eşitliği
+- [ ] **MV2 / MV3 bağımsız eklenti eşitliği** — CRX imza bypass'ı + `kahin_extension_prepare` ile aynı eklentinin Manifest V2/V3 ayrımı olmadan hem Chrome hem Firefox üzerinde çalışması
 - [x] **Juggler protokolü** için AI-native uçtan uca dokümantasyon, kullanım ve pratik örnekleri
 - [x] **Camoufox entegrasyonu tamamlandı** — gerçek Camoufox (Zig sidecar + Juggler pipe) varsayılandır; görsel capability isteyen Shadow çağrıları Kahin içinde Mirage'a yükseltilir
 - [x] **Obscura entegrasyonu tamamlandı** — gerçek Obscura binary'si (WebSocket CDP) ile çalışıyor, startup problemleri giderildi

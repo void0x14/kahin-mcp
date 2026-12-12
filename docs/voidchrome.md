@@ -1,0 +1,46 @@
+# VoidChrome & `external` Motoru
+
+VoidChrome, Kahin MCP'nin varsayılan `engine="external"` motoru için hazırlanmış,
+**bayraksız CDP** (`127.0.0.1:9222`) yayınlayan in-place yamalı Chrome (`157.0.8103.38`)
+çalışma ortamıdır. Kaynak yama seti, doğrulama betikleri ve sıfır-bağımlılıklı C CDP
+istemcisi (`vc`) bu repoda [`voidchrome/`](../voidchrome/) altında tutulur.
+
+## Ne Getirir?
+
+| Bileşen | Yol | Görev |
+|---|---|---|
+| **In-place binary yamaları (184 adet)** | [`voidchrome/patches/`](../voidchrome/patches/) | Bayraksız `127.0.0.1:9222` CDP + `DevToolsActivePort`, sandbox iptali, sertifika/SafeBrowsing/CRX imza bypass, otomatik güncelleme kapatma, `Void0x14 OS X` rebrand. |
+| **Yama protokolü & envanteri** | [`voidchrome/PATCH_PROTOCOL.md`](../voidchrome/PATCH_PROTOCOL.md), [`voidchrome/PATCHES.md`](../voidchrome/PATCHES.md) | Eşit-uzunluklu in-place yama kuralları, ELF haritası ve 184 yamanın VA/offset dökümü. |
+| **Kahin `external` motoru** | [`kahin/the_twins/external.py`](../kahin/the_twins/external.py) | Dışarıda çalışan tarayıcının `127.0.0.1:9222` CDP ucuna doğrudan bağlanır; çocuk süreç başlatmaz, profil/fingerprint üretmez, `kahin_browser_stop` tarayıcıyı kapatmaz. |
+| **Sayfa durum/sinyal katmanı** | [`kahin/page_state.py`](../kahin/page_state.py) | `external` ve `mirage` arasında ortak sayfa durum modeli. |
+| **`vc` (C CDP istemcisi)** | [`voidchrome/agent/vc.c`](../voidchrome/agent/vc.c) | Kahin/Python/Node olmadan doğrudan `127.0.0.1:9222` ile konuşan tek-dosya statik C istemcisi. |
+
+## Hızlı Kullanım
+
+```bash
+# 1) Yamaları doğrula ve uygula
+cd voidchrome
+node analysis/verify_patch.js patches/security10.json
+bash apply_to_main.sh
+
+# 2) Kahin ile bağlan (bayraksız çalışan VoidChrome'a)
+# kahin_browser_start(mode="ağırbaş", engine="external")
+# kahin_navigate(url="https://example.com")
+# kahin_browser_stop()   # tarayıcı kapanmaz, yalnız CDP oturumu düşer
+
+# 3) Opsiyonel: sıfır-bağımlılıklı C istemcisi derle
+gcc -O2 -std=c11 -Wall -Wextra -static -o voidchrome/agent/vc voidchrome/agent/vc.c
+./voidchrome/agent/vc info
+```
+
+## Kritik Sabitler & Düzeltmeler
+
+- **`security10.json` (`0x5315d40`, 5 bayt `c6 47 20 01 c3`)**: `BrowserURLLoaderThrottle::WillStartRequest` içinde `skip_checks_` (`0x20(%rdi) = 1`) set edilerek dönülür. Aksi halde `url_checker_` (`0x158`) `NULL` kalır ve indirme sırasında `WillProcessResponse` (`0xa58d857`) `SIGSEGV` üretir.
+- **İzole test zorunluluğu**: Doğrulama ve regresyon betikleri (`voidchrome/analysis/`) yalnızca `Xvfb :99` üzerinde ve `*/voidchrome/*` ikili yoluna filtrelenmiş süreç temizliğiyle çalışır; sistemdeki `/opt/google/chrome` oturumlarına dokunmaz.
+
+## İleri Aşama Vizyonu (Kahin Birleşik Tarayıcı Katmanı)
+
+VoidChrome + `engine="external"` aşaması, Kahin'in iki çekirdekli gelecek mimarisinin temelidir:
+
+1. **Chrome == Firefox Birleşik Protokol Paritesi**: `external` (CDP / VoidChrome) ve `mirage` (Juggler / Camoufox-Firefox) motorlarının tek bir ortak yetenek ve eylem sözleşmesi altında birebir aynı davranışı vermesi (`kahin/the_twins/capabilities.py` + `kahin/page_state.py`).
+2. **MV2 / MV3 Bağımsız Eklenti Eşitliği**: CRX imza/kısıt bypass'ı (`voidchrome/patches/security.json`) ve `kahin_extension_prepare` katmanı birleştirilerek, Manifest V2 ve Manifest V3 fark etmeksizin aynı eklenti paketinin hem Chrome (VoidChrome) hem Firefox (Mirage) üzerinde ek sürtünmesiz çalışması.

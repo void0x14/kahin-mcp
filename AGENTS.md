@@ -80,7 +80,7 @@ kahin_pattern_suggest(partial="navig")
 ## Tool Listesi (165 adet)
 
 Juggler/Mirage yüzeyinin ajana dönük, uçtan uca sözleşmesi:
-[docs/juggler-ai-native.md](docs/juggler-ai-native.md)
+[docs/juggler-ai-native.md](docs/juggler-ai-native.md) · VoidChrome & `external` motoru: [docs/voidchrome.md](docs/voidchrome.md)
 
 ### GRIMOIRE — CDP Bilgi (7)
 | Tool | Ne işe yarar? |
@@ -103,7 +103,7 @@ Juggler/Mirage yüzeyinin ajana dönük, uçtan uca sözleşmesi:
 ### PILOT — Browser Kontrol (9)
 | Tool | Ne işe yarar? |
 |------|---------------|
-| `kahin_browser_start` | Browser motorunu başlat; `mode` zorunlu (`ağırbaş` kalıcı / `keş` geçici, `keş` için `ephemeral_ack=true`) |
+| `kahin_browser_start` | Browser motorunu başlat; `mode` zorunlu (`ağırbaş` kalıcı / `keş` geçici, `keş` için `ephemeral_ack=true`). Varsayılan motor `external`: çalışan tarayıcının CDP ucuna bağlanır (Void0x14 yamalı Chrome bayraksız `127.0.0.1:9222` yayınlar), fingerprint üretmez, profil yaratmaz, `browser_stop` o tarayıcıyı kapatmaz. `external` yalnız `mode='ağırbaş'` kabul eder (profil kullanıcının). `engine='mirage'` kendi izole tarayıcısını başlatır |
 | `kahin_browser_stop` | Browser'ı durdur, state temizle |
 | `kahin_navigate` | URL'e git |
 | `kahin_click` | CSS selector ile element tıkla |
@@ -348,6 +348,24 @@ Stealth (10) sayımı yalnızca Stealth-native araçları içerir; `kahin_mirage
 Stealth CI kapısı: `KAHIN_REQUIRE_STEALTH=1` altında audit ratio ≥ 0.8 ve
 identity rotasyonu tam fingerprint özetini değiştirmek zorundadır
 (`scripts/stealth-regression.py` drift-watcher + `camoufox-harness/tests/perf/stealth-baseline.json`).
+
+#### Antidetect varsayılan olarak KAPALI
+
+`KAHIN_ANTIDETECT` (varsayılan `1`) açıkken Mirage açılışı
+`camoufox.utils.launch_options()`'ı **çağırmaz**. Bu yol BrowserForge
+fingerprint'ini üretip `CAMOU_CONFIG_*` env değişkeni olarak çocuk sürece
+yazar; tarayıcı sahte `navigator`/`screen`/WebGL bildirir ve her açılışta
+yeni bir kimlik üretilir. Antidetect kapalıyken:
+
+* çocuk sürecin env'inde **hiç `CAMOU_CONFIG_*` yoktur** (ölçüldü: 119 env
+  değişkeni, 0 fingerprint),
+* tarayıcı **gerçek** `navigator.userAgent`/`screen` değerlerini bildirir,
+* kimlik üretilmez, döndürülmez, sabitlenmez — `identity` isteği yok sayılır,
+* `KAHIN_ANTIDETECT=0` ile spoofing katmanı geri açılır.
+
+`external` motoru zaten hiçbir fingerprint katmanına dokunmaz: dışarıdaki
+tarayıcıya CDP üzerinden bağlanır, hiçbir alt süreç başlatmaz, profil
+yaratmaz ve `kahin_browser_stop` o tarayıcıyı kapatmaz.
 
 ### ORBIT — Long Crawler (7)
 

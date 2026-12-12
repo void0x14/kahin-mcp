@@ -1,0 +1,17 @@
+{
+ "agent": "sandbox18",
+ "target": "/home/void0x14/voidchrome/bin/chrome",
+ "notes": "Sandbox yari dizin kisiti (HasOpenDirectory) kalici olarak etkisiz.",
+ "patches": [
+  {
+   "offset": 86923808,
+   "offset_hex": "0x52e5a20",
+   "va": "0x52e6a20",
+   "original": "554889e5",
+   "replacement": "31c0c390",
+   "why": "SANDBOX: \"acik dizin\" kontrolu daima false -> sandbox yari dizin kisitini hic uygulamaz.",
+   "evidence": "52e6a20 = ProcUtil::HasOpenDirectory (proc_util.cc:75-123; :78 openat(proc_fd,\"self/fd/\"); :115 PCHECK(stat_res==0); :116-118 S_ISDIR -> return true); ud2 probu: CAGRILDI; bool donus | 31 c0 = xor %eax,%eax (false) | c3 = ret",
+   "confidence": "measured"
+  }
+ ]
+}

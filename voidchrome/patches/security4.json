@@ -1,0 +1,17 @@
+{
+ "agent": "security4",
+ "target": "/home/void0x14/voidchrome/bin/chrome",
+ "notes": "Zorunlu http->https zorlamasi (HttpsUpgradesInterceptor) tamamen kapatildi: interceptor hic olusmaz.",
+ "patches": [
+  {
+   "offset": 101103024,
+   "offset_hex": "0x606b5b0",
+   "va": "0x606c5b0",
+   "original": "554889",
+   "replacement": "31c0c3",
+   "why": "GUVENLIK: Zorunlu http->https yonelendirmesi (HttpsUpgrades) tamamen kapatilir -> interceptor hic olusmaz, 307 \"HttpsUpgrades\" redirect'i olusmaz; http:// adresler http:// olarak kalir.",
+   "evidence": "606c5b0 = HttpsUpgradesInterceptor::MaybeCreateInterceptor (https_upgrades_interceptor.cc:186-206; 606c617: mov $0xb0,%edi + operator new + lea 0x11c6a530 (vtable); 606c72a: mov %r14,%rax; ret; 606c743: nullptr donus yolu) | 55 48 89 -> 31 c0 c3 (xor %eax,%eax ; ret)",
+   "confidence": "measured"
+  }
+ ]
+}

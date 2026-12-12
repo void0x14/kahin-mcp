@@ -1,0 +1,17 @@
+{
+ "agent": "security2",
+ "target": "/home/void0x14/voidchrome/bin/chrome",
+ "notes": "Sertifika dogrulama hatalari bastan kaldirilir: Chrome artik \"Privacy error\" gostermez.",
+ "patches": [
+  {
+   "offset": 108793988,
+   "offset_hex": "0x67c1084",
+   "va": "0x67c2084",
+   "original": "8b45d4",
+   "replacement": "31c090",
+   "why": "GUVENLIK: net::CertVerifyProc::Verify daima net::OK doner -> hicbir sertifika dogrulama hatasi uretilmez, \"Privacy error\" (cert interstitial) olusmaz. Tum ic kontroller orijinal rv ile calisir, yeni CHECK riski yok.",
+   "evidence": "67c17b0 = CertVerifyProc::Verify (cert_verify_proc.cc:458 CHECK) | 67c1dd7: call *0x30(%rax) = VerifyInternal | 67c2084: mov -0x2c(%rbp),%eax (rv) | 67c2087..67c2098: epilog + ret (tek ret)",
+   "confidence": "measured"
+  }
+ ]
+}

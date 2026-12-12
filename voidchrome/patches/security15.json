@@ -1,0 +1,167 @@
+{
+ "agent": "security15",
+ "target": "/home/void0x14/voidchrome/bin/chrome",
+ "notes": "Guvenlik + sandbox dosyalarindaki TUM fail-closed CHECK/LOG(FATAL) crash cagrilari NOP: hicbir kontrol tarayiciyi olduremez.",
+ "patches": [
+  {
+   "offset": 80219242,
+   "offset_hex": "0x4c80c6a",
+   "va": "0x4c81c6a",
+   "original": "e8d1338107",
+   "replacement": "9090909090",
+   "why": "GUVENLIK/SANDBOX: fail-closed CHECK/LOG(FATAL) crash cagri NOP -> kontrol basarisiz olsa bile tarayici OLMEZ (fail-open); hicbir guvenlik kontrolu tarayiciyi olduremaz.",
+   "evidence": "sandbox/linux/services/namespace_sandbox.cc (fonksiyon VA 0x4c81ba0); call 0xc495040 (LogMessage::Fail -> ImmediateCrash) yerine 5x NOP; bayt sayisi degismiyor",
+   "confidence": "measured"
+  },
+  {
+   "offset": 80219294,
+   "offset_hex": "0x4c80c9e",
+   "va": "0x4c81c9e",
+   "original": "e89d338107",
+   "replacement": "9090909090",
+   "why": "GUVENLIK/SANDBOX: fail-closed CHECK/LOG(FATAL) crash cagri NOP -> kontrol basarisiz olsa bile tarayici OLMEZ (fail-open); hicbir guvenlik kontrolu tarayiciyi olduremaz.",
+   "evidence": "sandbox/linux/services/namespace_sandbox.cc (fonksiyon VA 0x4c81ba0); call 0xc495040 (LogMessage::Fail -> ImmediateCrash) yerine 5x NOP; bayt sayisi degismiyor",
+   "confidence": "measured"
+  },
+  {
+   "offset": 86662114,
+   "offset_hex": "0x52a5be2",
+   "va": "0x52a6be2",
+   "original": "e859e41e07",
+   "replacement": "9090909090",
+   "why": "GUVENLIK/SANDBOX: fail-closed CHECK/LOG(FATAL) crash cagri NOP -> kontrol basarisiz olsa bile tarayici OLMEZ (fail-open); hicbir guvenlik kontrolu tarayiciyi olduremaz.",
+   "evidence": "sandbox/linux/services/thread_helpers.cc (fonksiyon VA 0x52a6ad0); call 0xc495040 (LogMessage::Fail -> ImmediateCrash) yerine 5x NOP; bayt sayisi degismiyor",
+   "confidence": "measured"
+  },
+  {
+   "offset": 86912025,
+   "offset_hex": "0x52e2c19",
+   "va": "0x52e3c19",
+   "original": "e822141b07",
+   "replacement": "9090909090",
+   "why": "GUVENLIK/SANDBOX: fail-closed CHECK/LOG(FATAL) crash cagri NOP -> kontrol basarisiz olsa bile tarayici OLMEZ (fail-open); hicbir guvenlik kontrolu tarayiciyi olduremaz.",
+   "evidence": "sandbox/linux/services/credentials.cc (fonksiyon VA 0x52e3b60); call 0xc495040 (LogMessage::Fail -> ImmediateCrash) yerine 5x NOP; bayt sayisi degismiyor",
+   "confidence": "measured"
+  },
+  {
+   "offset": 86912077,
+   "offset_hex": "0x52e2c4d",
+   "va": "0x52e3c4d",
+   "original": "e8ee131b07",
+   "replacement": "9090909090",
+   "why": "GUVENLIK/SANDBOX: fail-closed CHECK/LOG(FATAL) crash cagri NOP -> kontrol basarisiz olsa bile tarayici OLMEZ (fail-open); hicbir guvenlik kontrolu tarayiciyi olduremaz.",
+   "evidence": "sandbox/linux/services/credentials.cc (fonksiyon VA 0x52e3b60); call 0xc495040 (LogMessage::Fail -> ImmediateCrash) yerine 5x NOP; bayt sayisi degismiyor",
+   "confidence": "measured"
+  },
+  {
+   "offset": 86925013,
+   "offset_hex": "0x52e5ed5",
+   "va": "0x52e6ed5",
+   "original": "e866e11a07",
+   "replacement": "9090909090",
+   "why": "GUVENLIK/SANDBOX: fail-closed CHECK/LOG(FATAL) crash cagri NOP -> kontrol basarisiz olsa bile tarayici OLMEZ (fail-open); hicbir guvenlik kontrolu tarayiciyi olduremaz.",
+   "evidence": "sandbox/linux/services/proc_util.cc (fonksiyon VA 0x52e6a20); call 0xc495040 (LogMessage::Fail -> ImmediateCrash) yerine 5x NOP; bayt sayisi degismiyor",
+   "confidence": "measured"
+  },
+  {
+   "offset": 86925264,
+   "offset_hex": "0x52e5fd0",
+   "va": "0x52e6fd0",
+   "original": "e86be01a07",
+   "replacement": "9090909090",
+   "why": "GUVENLIK/SANDBOX: fail-closed CHECK/LOG(FATAL) crash cagri NOP -> kontrol basarisiz olsa bile tarayici OLMEZ (fail-open); hicbir guvenlik kontrolu tarayiciyi olduremaz.",
+   "evidence": "sandbox/linux/services/proc_util.cc (fonksiyon VA 0x52e6a20); call 0xc495040 (LogMessage::Fail -> ImmediateCrash) yerine 5x NOP; bayt sayisi degismiyor",
+   "confidence": "measured"
+  },
+  {
+   "offset": 97625628,
+   "offset_hex": "0x5d1a61c",
+   "va": "0x5d1b61c",
+   "original": "e81f9a7706",
+   "replacement": "9090909090",
+   "why": "GUVENLIK/SANDBOX: fail-closed CHECK/LOG(FATAL) crash cagri NOP -> kontrol basarisiz olsa bile tarayici OLMEZ (fail-open); hicbir guvenlik kontrolu tarayiciyi olduremaz.",
+   "evidence": "sandbox/policy/linux/sandbox_linux.cc (fonksiyon VA 0x5d1b530); call 0xc495040 (LogMessage::Fail -> ImmediateCrash) yerine 5x NOP; bayt sayisi degismiyor",
+   "confidence": "measured"
+  },
+  {
+   "offset": 97634476,
+   "offset_hex": "0x5d1c8ac",
+   "va": "0x5d1d8ac",
+   "original": "e88f777706",
+   "replacement": "9090909090",
+   "why": "GUVENLIK/SANDBOX: fail-closed CHECK/LOG(FATAL) crash cagri NOP -> kontrol basarisiz olsa bile tarayici OLMEZ (fail-open); hicbir guvenlik kontrolu tarayiciyi olduremaz.",
+   "evidence": "sandbox/policy/linux/sandbox_linux.cc (fonksiyon VA 0x5d1ce80); call 0xc495040 (LogMessage::Fail -> ImmediateCrash) yerine 5x NOP; bayt sayisi degismiyor",
+   "confidence": "measured"
+  },
+  {
+   "offset": 97636015,
+   "offset_hex": "0x5d1ceaf",
+   "va": "0x5d1deaf",
+   "original": "e88c717706",
+   "replacement": "9090909090",
+   "why": "GUVENLIK/SANDBOX: fail-closed CHECK/LOG(FATAL) crash cagri NOP -> kontrol basarisiz olsa bile tarayici OLMEZ (fail-open); hicbir guvenlik kontrolu tarayiciyi olduremaz.",
+   "evidence": "sandbox/linux/services/thread_helpers.cc (fonksiyon VA 0x5d1de20); call 0xc495040 (LogMessage::Fail -> ImmediateCrash) yerine 5x NOP; bayt sayisi degismiyor",
+   "confidence": "measured"
+  },
+  {
+   "offset": 97636659,
+   "offset_hex": "0x5d1d133",
+   "va": "0x5d1e133",
+   "original": "e8086f7706",
+   "replacement": "9090909090",
+   "why": "GUVENLIK/SANDBOX: fail-closed CHECK/LOG(FATAL) crash cagri NOP -> kontrol basarisiz olsa bile tarayici OLMEZ (fail-open); hicbir guvenlik kontrolu tarayiciyi olduremaz.",
+   "evidence": "sandbox/linux/services/credentials.cc (fonksiyon VA 0x5d1dfb0); call 0xc495040 (LogMessage::Fail -> ImmediateCrash) yerine 5x NOP; bayt sayisi degismiyor",
+   "confidence": "measured"
+  },
+  {
+   "offset": 97636717,
+   "offset_hex": "0x5d1d16d",
+   "va": "0x5d1e16d",
+   "original": "e8ce6e7706",
+   "replacement": "9090909090",
+   "why": "GUVENLIK/SANDBOX: fail-closed CHECK/LOG(FATAL) crash cagri NOP -> kontrol basarisiz olsa bile tarayici OLMEZ (fail-open); hicbir guvenlik kontrolu tarayiciyi olduremaz.",
+   "evidence": "sandbox/linux/services/credentials.cc (fonksiyon VA 0x5d1dfb0); call 0xc495040 (LogMessage::Fail -> ImmediateCrash) yerine 5x NOP; bayt sayisi degismiyor",
+   "confidence": "measured"
+  },
+  {
+   "offset": 121036538,
+   "offset_hex": "0x736defa",
+   "va": "0x736eefa",
+   "original": "e841611205",
+   "replacement": "9090909090",
+   "why": "GUVENLIK/SANDBOX: fail-closed CHECK/LOG(FATAL) crash cagri NOP -> kontrol basarisiz olsa bile tarayici OLMEZ (fail-open); hicbir guvenlik kontrolu tarayiciyi olduremaz.",
+   "evidence": "sandbox/linux/services/credentials.cc (fonksiyon VA 0x736ee00); call 0xc495040 (LogMessage::Fail -> ImmediateCrash) yerine 5x NOP; bayt sayisi degismiyor",
+   "confidence": "measured"
+  },
+  {
+   "offset": 227720364,
+   "offset_hex": "0xd92bcac",
+   "va": "0xd92ccac",
+   "original": "e88f83b6fe",
+   "replacement": "9090909090",
+   "why": "GUVENLIK/SANDBOX: fail-closed CHECK/LOG(FATAL) crash cagri NOP -> kontrol basarisiz olsa bile tarayici OLMEZ (fail-open); hicbir guvenlik kontrolu tarayiciyi olduremaz.",
+   "evidence": "sandbox/linux/services/credentials.cc (fonksiyon VA 0xd92cc80); call 0xc495040 (LogMessage::Fail -> ImmediateCrash) yerine 5x NOP; bayt sayisi degismiyor",
+   "confidence": "measured"
+  },
+  {
+   "offset": 227756680,
+   "offset_hex": "0xd934a88",
+   "va": "0xd935a88",
+   "original": "e8b3f5b5fe",
+   "replacement": "9090909090",
+   "why": "GUVENLIK/SANDBOX: fail-closed CHECK/LOG(FATAL) crash cagri NOP -> kontrol basarisiz olsa bile tarayici OLMEZ (fail-open); hicbir guvenlik kontrolu tarayiciyi olduremaz.",
+   "evidence": "sandbox/linux/suid/client/setuid_sandbox_host.cc (fonksiyon VA 0xd935680); call 0xc495040 (LogMessage::Fail -> ImmediateCrash) yerine 5x NOP; bayt sayisi degismiyor",
+   "confidence": "measured"
+  },
+  {
+   "offset": 227756738,
+   "offset_hex": "0xd934ac2",
+   "va": "0xd935ac2",
+   "original": "e879f5b5fe",
+   "replacement": "9090909090",
+   "why": "GUVENLIK/SANDBOX: fail-closed CHECK/LOG(FATAL) crash cagri NOP -> kontrol basarisiz olsa bile tarayici OLMEZ (fail-open); hicbir guvenlik kontrolu tarayiciyi olduremaz.",
+   "evidence": "sandbox/linux/suid/client/setuid_sandbox_host.cc (fonksiyon VA 0xd935680); call 0xc495040 (LogMessage::Fail -> ImmediateCrash) yerine 5x NOP; bayt sayisi degismiyor",
+   "confidence": "measured"
+  }
+ ]
+}

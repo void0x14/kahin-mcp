@@ -1,0 +1,17 @@
+{
+ "agent": "security10",
+ "target": "/home/void0x14/voidchrome/bin/chrome",
+ "notes": "Safe Browsing URL kontrolu (BrowserURLLoaderThrottle::WillStartRequest) tamamen kapatildi: kontrol hic baslamaz, engelleme dali olu kod.",
+ "patches": [
+  {
+   "offset": 87117120,
+   "offset_hex": "0x5314d40",
+   "va": "0x5315d40",
+   "original": "554889e541",
+   "replacement": "c6472001c3",
+   "why": "GUVENLIK: BrowserURLLoaderThrottle::WillStartRequest -> skip_checks_ (0x20(%rdi)) = 1 set edip doner (movb $1, 0x20(%rdi); ret). WillProcessResponse (0xa58392a) temiz doner, *defer dokunulmaz, indirmede NULL url_checker_ SIGSEGV olmaz.",
+   "evidence": "5315d40 = BrowserURLLoaderThrottle::WillStartRequest (browser_url_loader_throttle.cc:181; \"SafeBrowsing.BrowserThrottle.RequestDestination\" @0x1c975b2; :199-212 skip yollari *defer'a dokunmaz; *defer yalnizca :338/:410/:446'da set edilir) | void donus | c3 = ret",
+   "confidence": "measured"
+  }
+ ]
+}

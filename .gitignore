@@ -35,3 +35,13 @@ kahin/addons/cf/bin/
 
 # Local live-debug screenshots — never part of the package
 screenshots/
+
+# VoidChrome binary artifacts (build/patch outputs — never commit binaries)
+voidchrome/voidchrome
+voidchrome/chrome-tree/
+voidchrome/bin/
+voidchrome/logs/
+voidchrome/testbuild/
+voidchrome/testud2/
+voidchrome/agent/vc
+

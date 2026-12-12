@@ -1,0 +1,27 @@
+{
+ "agent": "sandbox11",
+ "target": "/home/void0x14/voidchrome/bin/chrome",
+ "notes": "Kalan credentials.cc sorgu yollari (uid/gid okuma, yeni user namespace testi) etkisizlestirildi.",
+ "patches": [
+  {
+   "offset": 86911840,
+   "offset_hex": "0x52e2b60",
+   "va": "0x52e3b60",
+   "original": "554889e5",
+   "replacement": "31c0c390",
+   "why": "SANDBOX: Credentials::GetRESIds daima false doner -> getresuid/getresgid sorgusu ve kimlik (uid/gid) okuma yolu HIC CALISMAZ.",
+   "evidence": "52e3b60 = Credentials::GetRESIds (credentials.cc:149-160; PCHECK(sys_getresuid...) + PCHECK(sys_getresgid...)); cagrilari: 0x52e3930 (MoveToNewUserNS, zaten false), 0x736ee00 (CanCreateProcessInNewUserNS), 0x736ebf0 | bool donus | 31 c0 = xor %eax,%eax | c3 = ret",
+   "confidence": "measured"
+  },
+  {
+   "offset": 121036288,
+   "offset_hex": "0x736de00",
+   "va": "0x736ee00",
+   "original": "554889e5",
+   "replacement": "31c0c390",
+   "why": "SANDBOX: Credentials::CanCreateProcessInNewUserNS daima false doner -> yeni user namespace icinde surec olusturma denemesi (fork/clone) HIC YAPILMAZ.",
+   "evidence": "736ee00 = Credentials::CanCreateProcessInNewUserNS (credentials.cc:267-300; 0x736ee1b: call 52e3b60 = GetRESIds; 0x736ec2d: call 52e3b60) | bool donus | 31 c0 = xor %eax,%eax | c3 = ret",
+   "confidence": "measured"
+  }
+ ]
+}

@@ -1,0 +1,17 @@
+{
+ "agent": "sandbox5",
+ "target": "/home/void0x14/voidchrome/bin/chrome",
+ "notes": "Kalan sandbox kod yollari: user-namespace kurulumu ve thread-durdurma yolu kapatildi.",
+ "patches": [
+  {
+   "offset": 227720448,
+   "offset_hex": "0xd92bd00",
+   "va": "0xd92cd00",
+   "original": "554889",
+   "replacement": "31c0c3",
+   "why": "SANDBOX: Credentials::MoveToNewUserNS daima false doner -> unshare(CLONE_NEWUSER) ve uid/gid map kurulumu hic calismaz. Cagiran (NamespaceSandbox) false i zararsiz ele alir.",
+   "evidence": "d92cd00 = Credentials::MoveToNewUserNS (credentials.cc:340 PCHECK(SetGidAndUidMaps(gid,uid))) | d92cd00: 55 48 89 e5 (prolog) | 31 c0 = xor %eax,%eax | c3 = ret",
+   "confidence": "measured"
+  }
+ ]
+}

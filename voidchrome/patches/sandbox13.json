@@ -1,0 +1,17 @@
+{
+ "agent": "sandbox13",
+ "target": "/home/void0x14/voidchrome/bin/chrome",
+ "notes": "SUID yardimcisi komut satirina eklenmesi kalici olarak kapatildi (cokmesiz form: girisin tamami degil, yalnizca helper kullanimi).",
+ "patches": [
+  {
+   "offset": 227755104,
+   "offset_hex": "0xd934460",
+   "va": "0xd935460",
+   "original": "554889e5",
+   "replacement": "31c0c390",
+   "why": "SANDBOX: SUID (setuid) yardimcisi hicbir zaman komut satirina eklenmez -> setuid sandbox yolu tamamen devre disi; \"yardimci eksik\" LOG(FATAL) tetiklenemez.",
+   "evidence": "d935460 = SetuidSandboxHost::PrependWrapper (setuid_sandbox_host.cc:158-179; :161-168 LOG(FATAL) \"SUID sandbox helper binary is missing\"; :170-176 LOG(FATAL) \"not configured correctly\"; :178 cmd_line->PrependWrapper(sandbox_binary)) | void donus | 31 c0 = xor %eax,%eax | c3 = ret",
+   "confidence": "measured"
+  }
+ ]
+}

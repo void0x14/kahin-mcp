@@ -1,0 +1,426 @@
+{
+ "hits": {
+  "32007765": {
+   "src": "sandbox/policy/linux/sandbox_linux.cc",
+   "full": "../../sandbox/policy/linux/sandbox_linux.cc"
+  },
+  "32007888": {
+   "src": "content/browser/sandbox_host_linux.cc",
+   "full": "../../content/browser/sandbox_host_linux.cc"
+  },
+  "32010560": {
+   "src": "content/zygote/zygote_main_linux.cc",
+   "full": "../../content/zygote/zygote_main_linux.cc"
+  },
+  "32010640": {
+   "src": "content/browser/zygote_host/zygote_host_impl_linux.cc",
+   "full": "../../content/browser/zygote_host/zygote_host_impl_linux.cc"
+  },
+  "32010700": {
+   "src": "content/child/child_process_sandbox_support_impl_linux.cc",
+   "full": "../../content/child/child_process_sandbox_support_impl_linux.cc"
+  },
+  "32011538": {
+   "src": "sandbox/policy/linux/sandbox_debug_handling_linux.cc",
+   "full": "../../sandbox/policy/linux/sandbox_debug_handling_linux.cc"
+  },
+  "32011597": {
+   "src": "content/zygote/zygote_linux.cc",
+   "full": "../../content/zygote/zygote_linux.cc"
+  },
+  "32012523": {
+   "src": "content/browser/sandbox_ipc_linux.cc",
+   "full": "../../content/browser/sandbox_ipc_linux.cc"
+  },
+  "32012821": {
+   "src": "sandbox/linux/services/namespace_sandbox.cc",
+   "full": "../../sandbox/linux/services/namespace_sandbox.cc"
+  },
+  "32032568": {
+   "src": "sandbox/linux/suid/client/setuid_sandbox_host.cc",
+   "full": "../../sandbox/linux/suid/client/setuid_sandbox_host.cc"
+  },
+  "32034151": {
+   "src": "sandbox/linux/syscall_broker/broker_host.cc",
+   "full": "../../sandbox/linux/syscall_broker/broker_host.cc"
+  },
+  "32053133": {
+   "src": "sandbox/linux/suid/client/setuid_sandbox_client.cc",
+   "full": "../../sandbox/linux/suid/client/setuid_sandbox_client.cc"
+  },
+  "32077941": {
+   "src": "sandbox/linux/services/thread_helpers.cc",
+   "full": "../../sandbox/linux/services/thread_helpers.cc"
+  },
+  "32089884": {
+   "src": "sandbox/linux/services/credentials.cc",
+   "full": "../../sandbox/linux/services/credentials.cc"
+  },
+  "32101216": {
+   "src": "sandbox/linux/services/libc_interceptor.cc",
+   "full": "../../sandbox/linux/services/libc_interceptor.cc"
+  },
+  "32162748": {
+   "src": "sandbox/linux/services/init_process_reaper.cc",
+   "full": "../../sandbox/linux/services/init_process_reaper.cc"
+  },
+  "32286415": {
+   "src": "sandbox/linux/seccomp-bpf/trap.cc",
+   "full": "../../sandbox/linux/seccomp-bpf/trap.cc"
+  },
+  "32356523": {
+   "src": "sandbox/linux/services/proc_util.cc",
+   "full": "../../sandbox/linux/services/proc_util.cc"
+  },
+  "32357535": {
+   "src": "sandbox/linux/syscall_broker/broker_channel.cc",
+   "full": "../../sandbox/linux/syscall_broker/broker_channel.cc"
+  },
+  "32384244": {
+   "src": "sandbox/linux/seccomp-bpf/sandbox_bpf.cc",
+   "full": "../../sandbox/linux/seccomp-bpf/sandbox_bpf.cc"
+  },
+  "32474353": {
+   "src": "sandbox/linux/services/yama.cc",
+   "full": "../../sandbox/linux/services/yama.cc"
+  },
+  "48214256": {
+   "src": "sandbox/linux/seccomp-bpf-helpers/sigsys_handlers.cc",
+   "full": "../../sandbox/linux/seccomp-bpf-helpers/sigsys_handlers.cc"
+  },
+  "48214352": {
+   "src": "sandbox/linux/seccomp-bpf-helpers/sigsys_handlers.cc",
+   "full": "../../sandbox/linux/seccomp-bpf-helpers/sigsys_handlers.cc"
+  },
+  "48214448": {
+   "src": "sandbox/linux/seccomp-bpf-helpers/sigsys_handlers.cc",
+   "full": "../../sandbox/linux/seccomp-bpf-helpers/sigsys_handlers.cc"
+  },
+  "48214544": {
+   "src": "sandbox/linux/seccomp-bpf-helpers/sigsys_handlers.cc",
+   "full": "../../sandbox/linux/seccomp-bpf-helpers/sigsys_handlers.cc"
+  },
+  "48214640": {
+   "src": "sandbox/linux/seccomp-bpf-helpers/sigsys_handlers.cc",
+   "full": "../../sandbox/linux/seccomp-bpf-helpers/sigsys_handlers.cc"
+  },
+  "48214736": {
+   "src": "sandbox/linux/seccomp-bpf-helpers/sigsys_handlers.cc",
+   "full": "../../sandbox/linux/seccomp-bpf-helpers/sigsys_handlers.cc"
+  },
+  "48214832": {
+   "src": "sandbox/linux/seccomp-bpf-helpers/sigsys_handlers.cc",
+   "full": "../../sandbox/linux/seccomp-bpf-helpers/sigsys_handlers.cc"
+  }
+ },
+ "xref": {
+  "32007765": [
+   97629690,
+   97629691,
+   97635300,
+   97635301,
+   97635369,
+   97635370,
+   97637935,
+   97637936,
+   97638180,
+   97638181,
+   97638354,
+   97638355,
+   97638532,
+   97638533,
+   97638861,
+   97638862,
+   97639007,
+   97639008,
+   97648140,
+   97648141,
+   227727430,
+   227727431,
+   227727995,
+   227727996,
+   227728329,
+   227728330
+  ],
+  "32007888": [
+   89722334,
+   89722335,
+   89722398,
+   89722399,
+   89722465,
+   89722466
+  ],
+  "32010560": [
+   97642558,
+   97642559,
+   97642669,
+   97642670,
+   97642895,
+   97642896,
+   97642981,
+   97642982,
+   97643071,
+   97643072,
+   206123621,
+   206123622,
+   206123950,
+   206123951
+  ],
+  "32010640": [
+   80197138,
+   80197139,
+   80197443,
+   80197444,
+   96820815,
+   96820816,
+   121040139,
+   121040140,
+   121040258,
+   121040259
+  ],
+  "32010700": [
+   83237343,
+   83237344
+  ],
+  "32011538": [
+   227726875,
+   227726876,
+   227727057,
+   227727058
+  ],
+  "32011597": [
+   80217864,
+   80217865,
+   80219462,
+   80219463,
+   80220793,
+   80220794,
+   80220882,
+   80220883,
+   80220988,
+   80220989,
+   80221136,
+   80221137,
+   80221285,
+   80221286,
+   80221378,
+   80221379,
+   80221633,
+   80221634,
+   80222049,
+   80222050,
+   80222132,
+   80222133,
+   80222190,
+   80222191,
+   80222248,
+   80222249,
+   80222306,
+   80222307,
+   80222364,
+   80222365,
+   80222422,
+   80222423,
+   80222582,
+   80222583,
+   80222671,
+   80222672,
+   206122115,
+   206122116,
+   206122260,
+   206122261,
+   206122312,
+   206122313,
+   206122382,
+   206122383
+  ],
+  "32012523": [
+   80201198,
+   80201199,
+   80201732,
+   80201733,
+   80201753,
+   80201754,
+   80201895,
+   80201896,
+   80201973,
+   80201974,
+   80202055,
+   80202056,
+   167675745,
+   167675746,
+   167675883,
+   167675884
+  ],
+  "32012821": [
+   80223301,
+   80223302,
+   80223356,
+   80223357
+  ],
+  "32032568": [
+   227759446,
+   227759447,
+   227759642,
+   227759643,
+   227760736,
+   227760737,
+   227760794,
+   227760795
+  ],
+  "32034151": [
+   227733623,
+   227733624,
+   227734382,
+   227734383,
+   227734911,
+   227734912
+  ],
+  "32053133": [
+   227757885,
+   227757886,
+   227757937,
+   227757938,
+   227758112,
+   227758113,
+   227758209,
+   227758210,
+   227758358,
+   227758359,
+   227758484,
+   227758485,
+   227758622,
+   227758623
+  ],
+  "32077941": [
+   86666173,
+   86666174,
+   86666255,
+   86666256,
+   97640077,
+   97640078,
+   227723870,
+   227723871
+  ],
+  "32089884": [
+   86915631,
+   86915632,
+   86915652,
+   86915653,
+   86916087,
+   86916088,
+   86916139,
+   86916140,
+   97640284,
+   97640285,
+   97640715,
+   97640716,
+   97640773,
+   97640774,
+   121040600,
+   121040601,
+   227724430,
+   227724431,
+   227724558,
+   227724559,
+   227724622,
+   227724623,
+   227724686,
+   227724687
+  ],
+  "32101216": [
+   80203087,
+   80203088,
+   227725827,
+   227725828,
+   227726560,
+   227726561,
+   227726718,
+   227726719
+  ],
+  "32162748": [
+   97644483,
+   97644484
+  ],
+  "32286415": [
+   86667819,
+   86667820,
+   86668591,
+   86668592,
+   86668628,
+   86668629,
+   86680431,
+   86680432,
+   86680888,
+   86680889,
+   88660496,
+   88660497,
+   227757664,
+   227757665,
+   227757694,
+   227757695
+  ],
+  "32356523": [
+   86929069,
+   86929070,
+   86929320,
+   86929321,
+   227723934,
+   227723935,
+   227723998,
+   227723999
+  ],
+  "32357535": [
+   97252454,
+   97252455,
+   97252506,
+   97252507,
+   97252558,
+   97252559
+  ],
+  "32384244": [
+   86666793,
+   86666794,
+   86666831,
+   86666832,
+   86667859,
+   86667860,
+   86668041,
+   86668042,
+   227757159,
+   227757160
+  ],
+  "32474353": [
+   97635791,
+   97635792
+  ],
+  "48214256": [
+   227754489,
+   227754490
+  ],
+  "48214352": [
+   227754665,
+   227754666
+  ],
+  "48214448": [
+   227754755,
+   227754756
+  ],
+  "48214544": [
+   227755385,
+   227755386
+  ],
+  "48214640": [
+   227755473,
+   227755474
+  ],
+  "48214736": [
+   227755806,
+   227755807
+  ],
+  "48214832": [
+   227754390,
+   227754391
+  ]
+ }
+}

@@ -1,0 +1,27 @@
+{
+ "agent": "security11",
+ "target": "/home/void0x14/voidchrome/bin/chrome",
+ "notes": "Safe Browsing engelleme/interstitial UI yolu kalici olarak etkisizlestirildi (dallanma noktasina degil, giris noktasina mudahale).",
+ "patches": [
+  {
+   "offset": 173543392,
+   "offset_hex": "0xa580fe0",
+   "va": "0xa581fe0",
+   "original": "554889e5",
+   "replacement": "31c0c390",
+   "why": "GUVENLIK: Safe Browsing engelleme sayfasi (blocking page / interstitial) hicbir zaman gosterilmez -> SB UI kodu etkisiz.",
+   "evidence": "a581fe0 = BaseUIManager::DisplayBlockingPage (base_ui_manager.cc:402-460; SB karari \"tehlikeli\" oldugunda cagrilir, interstitial olusturulur) | void donus | 31 c0 = xor %eax,%eax | c3 = ret",
+   "confidence": "measured"
+  },
+  {
+   "offset": 173542448,
+   "offset_hex": "0xa580c30",
+   "va": "0xa581c30",
+   "original": "554889e5",
+   "replacement": "31c0c390",
+   "why": "GUVENLIK: Safe Browsing engelleme sayfasi \"bitti\" geri cagrilmasi etkisiz -> SB UI akisi tamamen kapatilir.",
+   "evidence": "a581c30 = BaseUIManager::OnBlockingPageDone (base_ui_manager.cc:379-400) | void donus | 31 c0 = xor %eax,%eax | c3 = ret",
+   "confidence": "measured"
+  }
+ ]
+}

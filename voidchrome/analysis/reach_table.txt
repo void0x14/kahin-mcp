@@ -1,0 +1,49 @@
+# UD2 ERISILEBILIRLIK OLCUMU
+# ud2 -> SIGILL: cagrilan fonksiyon aninda olur; cagrilmayan etkisiz.
+# uretim: analysis/ud2_reach.sh  |  tarih: 2026-12-02 16:34
+
+  0x5d1dfb0  HIC CAGRILMADI
+  0xd92cd40  HIC CAGRILMADI
+  0xd92cd80  HIC CAGRILMADI
+  0x52e6a20  CAGRILDI            (SIGILL: process oldu)
+  0xd92ca90  HIC CAGRILMADI
+  0xd92cad0  HIC CAGRILMADI
+  0xd92ca50  HIC CAGRILMADI
+  0x5d1b530  CAGRILDI            (SIGILL: process oldu)
+  0x5d1cb00  HIC CAGRILMADI
+  0x5d1fc90  CAGRILDI            (SIGILL: process oldu)
+  0xd92d800  HIC CAGRILMADI
+  0xd92d9a0  HIC CAGRILMADI
+  0x732e770  HIC CAGRILMADI
+  0x732ebc0  HIC CAGRILMADI
+  0x732ee00  HIC CAGRILMADI
+  0x732f230  HIC CAGRILMADI
+  0x74b6d70  CAGRILDI            (SIGILL: process oldu)
+  0x74b7690  CAGRILDI            (SIGILL: process oldu)
+  0xe878240  HIC CAGRILMADI
+  0xe878400  HIC CAGRILMADI
+  0xe8785b0  HIC CAGRILMADI
+  0xe8790f0  HIC CAGRILMADI
+  0xe8792e0  CAGRILDI            (SIGILL: process oldu)
+  0xe879510  HIC CAGRILMADI
+  0xe879730  HIC CAGRILMADI
+  0xe8798e0  HIC CAGRILMADI
+  0xe8799a0  CAGRILDI            (SIGILL: process oldu)
+  0xe87a030  CAGRILDI            (SIGILL: process oldu)
+  0xe87a260  CAGRILDI            (SIGILL: process oldu)
+  0xe87a830  CAGRILDI            (SIGILL: process oldu)
+  0xe87aa50  HIC CAGRILMADI
+  0xe87ad10  HIC CAGRILMADI
+  0xe87b0e0  HIC CAGRILMADI
+  0xe87b310  HIC CAGRILMADI
+  0xe87b780  HIC CAGRILMADI
+  0xe87bca0  HIC CAGRILMADI
+  0xe87c450  HIC CAGRILMADI
+  0xe87cc70  HIC CAGRILMADI
+  0xe87ce10  HIC CAGRILMADI
+  0xe87d590  HIC CAGRILMADI
+  0xe886e30  HIC CAGRILMADI
+  0x6892e50  CAGRILDI            (SIGILL: process oldu)
+  0xbcfc560  HIC CAGRILMADI
+  0xbcfc820  HIC CAGRILMADI
+  0x67c17b0  CAGRILDI            (SIGILL: process oldu)

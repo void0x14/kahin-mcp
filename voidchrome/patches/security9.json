@@ -1,0 +1,27 @@
+{
+ "agent": "security9",
+ "target": "/home/void0x14/voidchrome/bin/chrome",
+ "notes": "Safe Browsing tehdit listesi (hash DB) indirme istekleri kapatildi: SB artik hicbir ag istegi yapmiyor.",
+ "patches": [
+  {
+   "offset": 243812240,
+   "offset_hex": "0x243812240",
+   "va": "0xe885790",
+   "original": "554889e5",
+   "replacement": "c3909090",
+   "why": "GUVENLIK: Safe Browsing v4 tehdit listesi indirme istegi (IssueUpdateRequest) kalici olarak kapatilir -> safebrowsing.googleapis.com/v4/threatListUpdates adresine hicbir istek gitmez.",
+   "evidence": "e885790 = V4UpdateProtocolManager::IssueUpdateRequest (v4_update_protocol_manager.cc:252; network::SimpleURLLoader::Create -> \"https://safebrowsing.googleapis.com/v4\") | void donus | c3 = ret",
+   "confidence": "measured"
+  },
+  {
+   "offset": 243818336,
+   "offset_hex": "0x243818336",
+   "va": "0xe886f60",
+   "original": "554889e5",
+   "replacement": "c3909090",
+   "why": "GUVENLIK: Safe Browsing v5 tehdit listesi indirme istegi (IssueUpdateRequest) kalici olarak kapatilir -> safebrowsing.googleapis.com/v5/threatListUpdates adresine hicbir istek gitmez.",
+   "evidence": "e886f60 = V5UpdateProtocolManager::IssueUpdateRequest (v5_update_protocol_manager.cc:206; network::SimpleURLLoader::Create -> \"https://safebrowsing.googleapis.com/v5\") | void donus | c3 = ret",
+   "confidence": "measured"
+  }
+ ]
+}

@@ -1,0 +1,537 @@
+{
+ "agent": "security20",
+ "target": "/home/void0x14/voidchrome/bin/chrome",
+ "notes": "Sandbox + guvenlik dosyalarindaki CHECK/LOG(FATAL) hata yollarina giren TUM dallar NOP (objdump komut sinirlari dogrulanmis): hicbir kontrol tarayiciyi olduremez.",
+ "patches": [
+  {
+   "offset": 80219097,
+   "offset_hex": "0x4c80bd9",
+   "va": "0x4c81bd9",
+   "original": "756a",
+   "replacement": "9090",
+   "why": "GUVENLIK/SANDBOX: CHECK/LOG(FATAL) hata yoluna giren kosul dali NOP -> kontrol HIC tetiklenmez, tarayici olmez (fail-open), hata yoluna hic girilmez.",
+   "evidence": "sandbox/linux/services/namespace_sandbox.cc: j4c81c45 @0x4c81bd9 -> hata yolu 0x4c81c45 [cold blok]; 2 baytlik dal 756a -> 9090 (objdump komut siniri dogrulanmis)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 80219109,
+   "offset_hex": "0x4c80be5",
+   "va": "0x4c81be5",
+   "original": "7547",
+   "replacement": "9090",
+   "why": "GUVENLIK/SANDBOX: CHECK/LOG(FATAL) hata yoluna giren kosul dali NOP -> kontrol HIC tetiklenmez, tarayici olmez (fail-open), hata yoluna hic girilmez.",
+   "evidence": "sandbox/linux/services/namespace_sandbox.cc: j4c81c2e @0x4c81be5 -> hata yolu 0x4c81c2e [cold blok]; 2 baytlik dal 7547 -> 9090 (objdump komut siniri dogrulanmis)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 80219114,
+   "offset_hex": "0x4c80bea",
+   "va": "0x4c81bea",
+   "original": "7356",
+   "replacement": "9090",
+   "why": "GUVENLIK/SANDBOX: CHECK/LOG(FATAL) hata yoluna giren kosul dali NOP -> kontrol HIC tetiklenmez, tarayici olmez (fail-open), hata yoluna hic girilmez.",
+   "evidence": "sandbox/linux/services/namespace_sandbox.cc: j4c81c42 @0x4c81bea -> hata yolu 0x4c81c42 [cold blok]; 2 baytlik dal 7356 -> 9090 (objdump komut siniri dogrulanmis)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 80219180,
+   "offset_hex": "0x4c80c2c",
+   "va": "0x4c81c2c",
+   "original": "754e",
+   "replacement": "9090",
+   "why": "GUVENLIK/SANDBOX: CHECK/LOG(FATAL) hata yoluna giren kosul dali NOP -> kontrol HIC tetiklenmez, tarayici olmez (fail-open), hata yoluna hic girilmez.",
+   "evidence": "sandbox/linux/services/namespace_sandbox.cc: j4c81c7c @0x4c81c2c -> hata yolu 0x4c81c7c [cold blok]; 2 baytlik dal 754e -> 9090 (objdump komut siniri dogrulanmis)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 86662034,
+   "offset_hex": "0x52a5b92",
+   "va": "0x52a6b92",
+   "original": "750c",
+   "replacement": "9090",
+   "why": "GUVENLIK/SANDBOX: CHECK/LOG(FATAL) hata yoluna giren kosul dali NOP -> kontrol HIC tetiklenmez, tarayici olmez (fail-open), hata yoluna hic girilmez.",
+   "evidence": "sandbox/linux/services/thread_helpers.cc: j52a6ba0 @0x52a6b92 -> hata yolu 0x52a6ba0 [cold blok]; 2 baytlik dal 750c -> 9090 (objdump komut siniri dogrulanmis)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 86662046,
+   "offset_hex": "0x52a5b9e",
+   "va": "0x52a6b9e",
+   "original": "eb1d",
+   "replacement": "9090",
+   "why": "GUVENLIK/SANDBOX: CHECK/LOG(FATAL) hata yoluna giren kosul dali NOP -> kontrol HIC tetiklenmez, tarayici olmez (fail-open), hata yoluna hic girilmez.",
+   "evidence": "sandbox/linux/services/thread_helpers.cc: j52a6bbd @0x52a6b9e -> hata yolu 0x52a6bbd [cold blok]; 2 baytlik dal eb1d -> 9090 (objdump komut siniri dogrulanmis)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 86662050,
+   "offset_hex": "0x52a5ba2",
+   "va": "0x52a6ba2",
+   "original": "7519",
+   "replacement": "9090",
+   "why": "GUVENLIK/SANDBOX: CHECK/LOG(FATAL) hata yoluna giren kosul dali NOP -> kontrol HIC tetiklenmez, tarayici olmez (fail-open), hata yoluna hic girilmez.",
+   "evidence": "sandbox/linux/services/thread_helpers.cc: j52a6bbd @0x52a6ba2 -> hata yolu 0x52a6bbd [cold blok]; 2 baytlik dal 7519 -> 9090 (objdump komut siniri dogrulanmis)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 86911900,
+   "offset_hex": "0x52e2b9c",
+   "va": "0x52e3b9c",
+   "original": "7559",
+   "replacement": "9090",
+   "why": "GUVENLIK/SANDBOX: CHECK/LOG(FATAL) hata yoluna giren kosul dali NOP -> kontrol HIC tetiklenmez, tarayici olmez (fail-open), hata yoluna hic girilmez.",
+   "evidence": "sandbox/linux/services/credentials.cc: j52e3bf7 @0x52e3b9c -> hata yolu 0x52e3bf7 [cold blok]; 2 baytlik dal 7559 -> 9090 (objdump komut siniri dogrulanmis)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 86911928,
+   "offset_hex": "0x52e2bb8",
+   "va": "0x52e3bb8",
+   "original": "7571",
+   "replacement": "9090",
+   "why": "GUVENLIK/SANDBOX: CHECK/LOG(FATAL) hata yoluna giren kosul dali NOP -> kontrol HIC tetiklenmez, tarayici olmez (fail-open), hata yoluna hic girilmez.",
+   "evidence": "sandbox/linux/services/credentials.cc: j52e3c2b @0x52e3bb8 -> hata yolu 0x52e3c2b [cold blok]; 2 baytlik dal 7571 -> 9090 (objdump komut siniri dogrulanmis)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 86911965,
+   "offset_hex": "0x52e2bdd",
+   "va": "0x52e3bdd",
+   "original": "750f",
+   "replacement": "9090",
+   "why": "GUVENLIK/SANDBOX: CHECK/LOG(FATAL) hata yoluna giren kosul dali NOP -> kontrol HIC tetiklenmez, tarayici olmez (fail-open), hata yoluna hic girilmez.",
+   "evidence": "sandbox/linux/services/credentials.cc: j52e3bee @0x52e3bdd -> hata yolu 0x52e3bee [cold blok]; 2 baytlik dal 750f -> 9090 (objdump komut siniri dogrulanmis)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 86911970,
+   "offset_hex": "0x52e2be2",
+   "va": "0x52e3be2",
+   "original": "7403",
+   "replacement": "9090",
+   "why": "GUVENLIK/SANDBOX: CHECK/LOG(FATAL) hata yoluna giren kosul dali NOP -> kontrol HIC tetiklenmez, tarayici olmez (fail-open), hata yoluna hic girilmez.",
+   "evidence": "sandbox/linux/services/credentials.cc: j52e3be7 @0x52e3be2 -> hata yolu 0x52e3be7 [cold blok]; 2 baytlik dal 7403 -> 9090 (objdump komut siniri dogrulanmis)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 86911978,
+   "offset_hex": "0x52e2bea",
+   "va": "0x52e3bea",
+   "original": "7402",
+   "replacement": "9090",
+   "why": "GUVENLIK/SANDBOX: CHECK/LOG(FATAL) hata yoluna giren kosul dali NOP -> kontrol HIC tetiklenmez, tarayici olmez (fail-open), hata yoluna hic girilmez.",
+   "evidence": "sandbox/linux/services/credentials.cc: j52e3bee @0x52e3bea -> hata yolu 0x52e3bee [cold blok]; 2 baytlik dal 7402 -> 9090 (objdump komut siniri dogrulanmis)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 86924579,
+   "offset_hex": "0x52e5d23",
+   "va": "0x52e6d23",
+   "original": "0f885d020000",
+   "replacement": "909090909090",
+   "why": "GUVENLIK/SANDBOX: CHECK/LOG(FATAL) hata yoluna giren kosul dali NOP -> kontrol HIC tetiklenmez, tarayici olmez (fail-open), hata yoluna hic girilmez.",
+   "evidence": "sandbox/linux/services/proc_util.cc: j52e6f86 @0x52e6d23 -> hata yolu 0x52e6f86 [cold blok]; 6 baytlik dal 0f885d020000 -> 909090909090 (objdump komut siniri dogrulanmis)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 86924608,
+   "offset_hex": "0x52e5d40",
+   "va": "0x52e6d40",
+   "original": "0f8862020000",
+   "replacement": "909090909090",
+   "why": "GUVENLIK/SANDBOX: CHECK/LOG(FATAL) hata yoluna giren kosul dali NOP -> kontrol HIC tetiklenmez, tarayici olmez (fail-open), hata yoluna hic girilmez.",
+   "evidence": "sandbox/linux/services/proc_util.cc: j52e6fa8 @0x52e6d40 -> hata yolu 0x52e6fa8 [cold blok]; 6 baytlik dal 0f8862020000 -> 909090909090 (objdump komut siniri dogrulanmis)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 86924627,
+   "offset_hex": "0x52e5d53",
+   "va": "0x52e6d53",
+   "original": "0f8430020000",
+   "replacement": "909090909090",
+   "why": "GUVENLIK/SANDBOX: CHECK/LOG(FATAL) hata yoluna giren kosul dali NOP -> kontrol HIC tetiklenmez, tarayici olmez (fail-open), hata yoluna hic girilmez.",
+   "evidence": "sandbox/linux/services/proc_util.cc: j52e6f89 @0x52e6d53 -> hata yolu 0x52e6f89 [cold blok]; 6 baytlik dal 0f8430020000 -> 909090909090 (objdump komut siniri dogrulanmis)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 86924716,
+   "offset_hex": "0x52e5dac",
+   "va": "0x52e6dac",
+   "original": "0f84ef000000",
+   "replacement": "909090909090",
+   "why": "GUVENLIK/SANDBOX: CHECK/LOG(FATAL) hata yoluna giren kosul dali NOP -> kontrol HIC tetiklenmez, tarayici olmez (fail-open), hata yoluna hic girilmez.",
+   "evidence": "sandbox/linux/services/proc_util.cc: j52e6ea1 @0x52e6dac -> hata yolu 0x52e6ea1 [cold blok]; 6 baytlik dal 0f84ef000000 -> 909090909090 (objdump komut siniri dogrulanmis)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 86924786,
+   "offset_hex": "0x52e5df2",
+   "va": "0x52e6df2",
+   "original": "0f85b0000000",
+   "replacement": "909090909090",
+   "why": "GUVENLIK/SANDBOX: CHECK/LOG(FATAL) hata yoluna giren kosul dali NOP -> kontrol HIC tetiklenmez, tarayici olmez (fail-open), hata yoluna hic girilmez.",
+   "evidence": "sandbox/linux/services/proc_util.cc: j52e6ea8 @0x52e6df2 -> hata yolu 0x52e6ea8 [cold blok]; 6 baytlik dal 0f85b0000000 -> 909090909090 (objdump komut siniri dogrulanmis)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 86924827,
+   "offset_hex": "0x52e5e1b",
+   "va": "0x52e6e1b",
+   "original": "0f8483000000",
+   "replacement": "909090909090",
+   "why": "GUVENLIK/SANDBOX: CHECK/LOG(FATAL) hata yoluna giren kosul dali NOP -> kontrol HIC tetiklenmez, tarayici olmez (fail-open), hata yoluna hic girilmez.",
+   "evidence": "sandbox/linux/services/proc_util.cc: j52e6ea4 @0x52e6e1b -> hata yolu 0x52e6ea4 [cold blok]; 6 baytlik dal 0f8483000000 -> 909090909090 (objdump komut siniri dogrulanmis)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 86924856,
+   "offset_hex": "0x52e5e38",
+   "va": "0x52e6e38",
+   "original": "7465",
+   "replacement": "9090",
+   "why": "GUVENLIK/SANDBOX: CHECK/LOG(FATAL) hata yoluna giren kosul dali NOP -> kontrol HIC tetiklenmez, tarayici olmez (fail-open), hata yoluna hic girilmez.",
+   "evidence": "sandbox/linux/services/proc_util.cc: j52e6e9f @0x52e6e38 -> hata yolu 0x52e6e9f [cold blok]; 2 baytlik dal 7465 -> 9090 (objdump komut siniri dogrulanmis)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 86924913,
+   "offset_hex": "0x52e5e71",
+   "va": "0x52e6e71",
+   "original": "0f8515010000",
+   "replacement": "909090909090",
+   "why": "GUVENLIK/SANDBOX: CHECK/LOG(FATAL) hata yoluna giren kosul dali NOP -> kontrol HIC tetiklenmez, tarayici olmez (fail-open), hata yoluna hic girilmez.",
+   "evidence": "sandbox/linux/services/proc_util.cc: j52e6f8c @0x52e6e71 -> hata yolu 0x52e6f8c [cold blok]; 6 baytlik dal 0f8515010000 -> 909090909090 (objdump komut siniri dogrulanmis)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 86924932,
+   "offset_hex": "0x52e5e84",
+   "va": "0x52e6e84",
+   "original": "7514",
+   "replacement": "9090",
+   "why": "GUVENLIK/SANDBOX: CHECK/LOG(FATAL) hata yoluna giren kosul dali NOP -> kontrol HIC tetiklenmez, tarayici olmez (fail-open), hata yoluna hic girilmez.",
+   "evidence": "sandbox/linux/services/proc_util.cc: j52e6e9a @0x52e6e84 -> hata yolu 0x52e6e9a [cold blok]; 2 baytlik dal 7514 -> 9090 (objdump komut siniri dogrulanmis)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 86925039,
+   "offset_hex": "0x52e5eef",
+   "va": "0x52e6eef",
+   "original": "75bc",
+   "replacement": "9090",
+   "why": "GUVENLIK/SANDBOX: CHECK/LOG(FATAL) hata yoluna giren kosul dali NOP -> kontrol HIC tetiklenmez, tarayici olmez (fail-open), hata yoluna hic girilmez.",
+   "evidence": "sandbox/linux/services/proc_util.cc: j52e6ead @0x52e6eef -> hata yolu 0x52e6ead [cold blok]; 2 baytlik dal 75bc -> 9090 (objdump komut siniri dogrulanmis)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 86925046,
+   "offset_hex": "0x52e5ef6",
+   "va": "0x52e6ef6",
+   "original": "75b5",
+   "replacement": "9090",
+   "why": "GUVENLIK/SANDBOX: CHECK/LOG(FATAL) hata yoluna giren kosul dali NOP -> kontrol HIC tetiklenmez, tarayici olmez (fail-open), hata yoluna hic girilmez.",
+   "evidence": "sandbox/linux/services/proc_util.cc: j52e6ead @0x52e6ef6 -> hata yolu 0x52e6ead [cold blok]; 2 baytlik dal 75b5 -> 9090 (objdump komut siniri dogrulanmis)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 86925095,
+   "offset_hex": "0x52e5f27",
+   "va": "0x52e6f27",
+   "original": "7e84",
+   "replacement": "9090",
+   "why": "GUVENLIK/SANDBOX: CHECK/LOG(FATAL) hata yoluna giren kosul dali NOP -> kontrol HIC tetiklenmez, tarayici olmez (fail-open), hata yoluna hic girilmez.",
+   "evidence": "sandbox/linux/services/proc_util.cc: j52e6ead @0x52e6f27 -> hata yolu 0x52e6ead [cold blok]; 2 baytlik dal 7e84 -> 9090 (objdump komut siniri dogrulanmis)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 86925122,
+   "offset_hex": "0x52e5f42",
+   "va": "0x52e6f42",
+   "original": "0f8265ffffff",
+   "replacement": "909090909090",
+   "why": "GUVENLIK/SANDBOX: CHECK/LOG(FATAL) hata yoluna giren kosul dali NOP -> kontrol HIC tetiklenmez, tarayici olmez (fail-open), hata yoluna hic girilmez.",
+   "evidence": "sandbox/linux/services/proc_util.cc: j52e6ead @0x52e6f42 -> hata yolu 0x52e6ead [cold blok]; 6 baytlik dal 0f8265ffffff -> 909090909090 (objdump komut siniri dogrulanmis)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 86925162,
+   "offset_hex": "0x52e5f6a",
+   "va": "0x52e6f6a",
+   "original": "0f853dffffff",
+   "replacement": "909090909090",
+   "why": "GUVENLIK/SANDBOX: CHECK/LOG(FATAL) hata yoluna giren kosul dali NOP -> kontrol HIC tetiklenmez, tarayici olmez (fail-open), hata yoluna hic girilmez.",
+   "evidence": "sandbox/linux/services/proc_util.cc: j52e6ead @0x52e6f6a -> hata yolu 0x52e6ead [cold blok]; 6 baytlik dal 0f853dffffff -> 909090909090 (objdump komut siniri dogrulanmis)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 97625437,
+   "offset_hex": "0x5d1a55d",
+   "va": "0x5d1b55d",
+   "original": "0f8497000000",
+   "replacement": "909090909090",
+   "why": "GUVENLIK/SANDBOX: CHECK/LOG(FATAL) hata yoluna giren kosul dali NOP -> kontrol HIC tetiklenmez, tarayici olmez (fail-open), hata yoluna hic girilmez.",
+   "evidence": "sandbox/policy/linux/sandbox_linux.cc: j5d1b5fa @0x5d1b55d -> hata yolu 0x5d1b5fa [cold blok]; 6 baytlik dal 0f8497000000 -> 909090909090 (objdump komut siniri dogrulanmis)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 97625507,
+   "offset_hex": "0x5d1a5a3",
+   "va": "0x5d1b5a3",
+   "original": "7532",
+   "replacement": "9090",
+   "why": "GUVENLIK/SANDBOX: CHECK/LOG(FATAL) hata yoluna giren kosul dali NOP -> kontrol HIC tetiklenmez, tarayici olmez (fail-open), hata yoluna hic girilmez.",
+   "evidence": "sandbox/policy/linux/sandbox_linux.cc: j5d1b5d7 @0x5d1b5a3 -> hata yolu 0x5d1b5d7 [cold blok]; 2 baytlik dal 7532 -> 9090 (objdump komut siniri dogrulanmis)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 97632274,
+   "offset_hex": "0x5d1c012",
+   "va": "0x5d1d012",
+   "original": "0f854b080000",
+   "replacement": "909090909090",
+   "why": "GUVENLIK/SANDBOX: CHECK/LOG(FATAL) hata yoluna giren kosul dali NOP -> kontrol HIC tetiklenmez, tarayici olmez (fail-open), hata yoluna hic girilmez.",
+   "evidence": "sandbox/policy/linux/sandbox_linux.cc: j5d1d863 @0x5d1d012 -> hata yolu 0x5d1d863 [cold blok]; 6 baytlik dal 0f854b080000 -> 909090909090 (objdump komut siniri dogrulanmis)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 97632409,
+   "offset_hex": "0x5d1c099",
+   "va": "0x5d1d099",
+   "original": "0f85dd070000",
+   "replacement": "909090909090",
+   "why": "GUVENLIK/SANDBOX: CHECK/LOG(FATAL) hata yoluna giren kosul dali NOP -> kontrol HIC tetiklenmez, tarayici olmez (fail-open), hata yoluna hic girilmez.",
+   "evidence": "sandbox/policy/linux/sandbox_linux.cc: j5d1d87c @0x5d1d099 -> hata yolu 0x5d1d87c [cold blok]; 6 baytlik dal 0f85dd070000 -> 909090909090 (objdump komut siniri dogrulanmis)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 97633350,
+   "offset_hex": "0x5d1c446",
+   "va": "0x5d1d446",
+   "original": "e910",
+   "replacement": "9090",
+   "why": "GUVENLIK/SANDBOX: CHECK/LOG(FATAL) hata yoluna giren kosul dali NOP -> kontrol HIC tetiklenmez, tarayici olmez (fail-open), hata yoluna hic girilmez.",
+   "evidence": "sandbox/policy/linux/sandbox_linux.cc: j5d1d85b @0x5d1d446 -> hata yolu 0x5d1d85b [cold blok]; 2 baytlik dal e910 -> 9090 (objdump komut siniri dogrulanmis)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 97633406,
+   "offset_hex": "0x5d1c47e",
+   "va": "0x5d1d47e",
+   "original": "0f87da030000",
+   "replacement": "909090909090",
+   "why": "GUVENLIK/SANDBOX: CHECK/LOG(FATAL) hata yoluna giren kosul dali NOP -> kontrol HIC tetiklenmez, tarayici olmez (fail-open), hata yoluna hic girilmez.",
+   "evidence": "sandbox/policy/linux/sandbox_linux.cc: j5d1d85e @0x5d1d47e -> hata yolu 0x5d1d85e [cold blok]; 6 baytlik dal 0f87da030000 -> 909090909090 (objdump komut siniri dogrulanmis)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 97633463,
+   "offset_hex": "0x5d1c4b7",
+   "va": "0x5d1d4b7",
+   "original": "0f87ba030000",
+   "replacement": "909090909090",
+   "why": "GUVENLIK/SANDBOX: CHECK/LOG(FATAL) hata yoluna giren kosul dali NOP -> kontrol HIC tetiklenmez, tarayici olmez (fail-open), hata yoluna hic girilmez.",
+   "evidence": "sandbox/policy/linux/sandbox_linux.cc: j5d1d877 @0x5d1d4b7 -> hata yolu 0x5d1d877 [cold blok]; 6 baytlik dal 0f87ba030000 -> 909090909090 (objdump komut siniri dogrulanmis)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 97635888,
+   "offset_hex": "0x5d1ce30",
+   "va": "0x5d1de30",
+   "original": "7855",
+   "replacement": "9090",
+   "why": "GUVENLIK/SANDBOX: CHECK/LOG(FATAL) hata yoluna giren kosul dali NOP -> kontrol HIC tetiklenmez, tarayici olmez (fail-open), hata yoluna hic girilmez.",
+   "evidence": "sandbox/linux/services/thread_helpers.cc: j5d1de87 @0x5d1de30 -> hata yolu 0x5d1de87 [cold blok]; 2 baytlik dal 7855 -> 9090 (objdump komut siniri dogrulanmis)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 97635941,
+   "offset_hex": "0x5d1ce65",
+   "va": "0x5d1de65",
+   "original": "7526",
+   "replacement": "9090",
+   "why": "GUVENLIK/SANDBOX: CHECK/LOG(FATAL) hata yoluna giren kosul dali NOP -> kontrol HIC tetiklenmez, tarayici olmez (fail-open), hata yoluna hic girilmez.",
+   "evidence": "sandbox/linux/services/thread_helpers.cc: j5d1de8d @0x5d1de65 -> hata yolu 0x5d1de8d [cold blok]; 2 baytlik dal 7526 -> 9090 (objdump komut siniri dogrulanmis)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 97635954,
+   "offset_hex": "0x5d1ce72",
+   "va": "0x5d1de72",
+   "original": "7616",
+   "replacement": "9090",
+   "why": "GUVENLIK/SANDBOX: CHECK/LOG(FATAL) hata yoluna giren kosul dali NOP -> kontrol HIC tetiklenmez, tarayici olmez (fail-open), hata yoluna hic girilmez.",
+   "evidence": "sandbox/linux/services/thread_helpers.cc: j5d1de8a @0x5d1de72 -> hata yolu 0x5d1de8a [cold blok]; 2 baytlik dal 7616 -> 9090 (objdump komut siniri dogrulanmis)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 97636303,
+   "offset_hex": "0x5d1cfcf",
+   "va": "0x5d1dfcf",
+   "original": "0f881c010000",
+   "replacement": "909090909090",
+   "why": "GUVENLIK/SANDBOX: CHECK/LOG(FATAL) hata yoluna giren kosul dali NOP -> kontrol HIC tetiklenmez, tarayici olmez (fail-open), hata yoluna hic girilmez.",
+   "evidence": "sandbox/linux/services/credentials.cc: j5d1e0f1 @0x5d1dfcf -> hata yolu 0x5d1e0f1 [cold blok]; 6 baytlik dal 0f881c010000 -> 909090909090 (objdump komut siniri dogrulanmis)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 97636397,
+   "offset_hex": "0x5d1d02d",
+   "va": "0x5d1e02d",
+   "original": "0f8412010000",
+   "replacement": "909090909090",
+   "why": "GUVENLIK/SANDBOX: CHECK/LOG(FATAL) hata yoluna giren kosul dali NOP -> kontrol HIC tetiklenmez, tarayici olmez (fail-open), hata yoluna hic girilmez.",
+   "evidence": "sandbox/linux/services/credentials.cc: j5d1e145 @0x5d1e02d -> hata yolu 0x5d1e145 [cold blok]; 6 baytlik dal 0f8412010000 -> 909090909090 (objdump komut siniri dogrulanmis)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 97636436,
+   "offset_hex": "0x5d1d054",
+   "va": "0x5d1e054",
+   "original": "0f84a3000000",
+   "replacement": "909090909090",
+   "why": "GUVENLIK/SANDBOX: CHECK/LOG(FATAL) hata yoluna giren kosul dali NOP -> kontrol HIC tetiklenmez, tarayici olmez (fail-open), hata yoluna hic girilmez.",
+   "evidence": "sandbox/linux/services/credentials.cc: j5d1e0fd @0x5d1e054 -> hata yolu 0x5d1e0fd [cold blok]; 6 baytlik dal 0f84a3000000 -> 909090909090 (objdump komut siniri dogrulanmis)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 97636445,
+   "offset_hex": "0x5d1d05d",
+   "va": "0x5d1e05d",
+   "original": "0f85a8000000",
+   "replacement": "909090909090",
+   "why": "GUVENLIK/SANDBOX: CHECK/LOG(FATAL) hata yoluna giren kosul dali NOP -> kontrol HIC tetiklenmez, tarayici olmez (fail-open), hata yoluna hic girilmez.",
+   "evidence": "sandbox/linux/services/credentials.cc: j5d1e10b @0x5d1e05d -> hata yolu 0x5d1e10b [cold blok]; 6 baytlik dal 0f85a8000000 -> 909090909090 (objdump komut siniri dogrulanmis)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 97636461,
+   "offset_hex": "0x5d1d06d",
+   "va": "0x5d1e06d",
+   "original": "0f8581000000",
+   "replacement": "909090909090",
+   "why": "GUVENLIK/SANDBOX: CHECK/LOG(FATAL) hata yoluna giren kosul dali NOP -> kontrol HIC tetiklenmez, tarayici olmez (fail-open), hata yoluna hic girilmez.",
+   "evidence": "sandbox/linux/services/credentials.cc: j5d1e0f4 @0x5d1e06d -> hata yolu 0x5d1e0f4 [cold blok]; 6 baytlik dal 0f8581000000 -> 909090909090 (objdump komut siniri dogrulanmis)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 97636544,
+   "offset_hex": "0x5d1d0c0",
+   "va": "0x5d1e0c0",
+   "original": "7535",
+   "replacement": "9090",
+   "why": "GUVENLIK/SANDBOX: CHECK/LOG(FATAL) hata yoluna giren kosul dali NOP -> kontrol HIC tetiklenmez, tarayici olmez (fail-open), hata yoluna hic girilmez.",
+   "evidence": "sandbox/linux/services/credentials.cc: j5d1e0f7 @0x5d1e0c0 -> hata yolu 0x5d1e0f7 [cold blok]; 2 baytlik dal 7535 -> 9090 (objdump komut siniri dogrulanmis)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 97636555,
+   "offset_hex": "0x5d1d0cb",
+   "va": "0x5d1e0cb",
+   "original": "752d",
+   "replacement": "9090",
+   "why": "GUVENLIK/SANDBOX: CHECK/LOG(FATAL) hata yoluna giren kosul dali NOP -> kontrol HIC tetiklenmez, tarayici olmez (fail-open), hata yoluna hic girilmez.",
+   "evidence": "sandbox/linux/services/credentials.cc: j5d1e0fa @0x5d1e0cb -> hata yolu 0x5d1e0fa [cold blok]; 2 baytlik dal 752d -> 9090 (objdump komut siniri dogrulanmis)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 97636570,
+   "offset_hex": "0x5d1d0da",
+   "va": "0x5d1e0da",
+   "original": "7510",
+   "replacement": "9090",
+   "why": "GUVENLIK/SANDBOX: CHECK/LOG(FATAL) hata yoluna giren kosul dali NOP -> kontrol HIC tetiklenmez, tarayici olmez (fail-open), hata yoluna hic girilmez.",
+   "evidence": "sandbox/linux/services/credentials.cc: j5d1e0ec @0x5d1e0da -> hata yolu 0x5d1e0ec [cold blok]; 2 baytlik dal 7510 -> 9090 (objdump komut siniri dogrulanmis)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 121036347,
+   "offset_hex": "0x736de3b",
+   "va": "0x736ee3b",
+   "original": "0f8487000000",
+   "replacement": "909090909090",
+   "why": "GUVENLIK/SANDBOX: CHECK/LOG(FATAL) hata yoluna giren kosul dali NOP -> kontrol HIC tetiklenmez, tarayici olmez (fail-open), hata yoluna hic girilmez.",
+   "evidence": "sandbox/linux/services/credentials.cc: j736eec8 @0x736ee3b -> hata yolu 0x736eec8 [cold blok]; 6 baytlik dal 0f8487000000 -> 909090909090 (objdump komut siniri dogrulanmis)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 121036382,
+   "offset_hex": "0x736de5e",
+   "va": "0x736ee5e",
+   "original": "745c",
+   "replacement": "9090",
+   "why": "GUVENLIK/SANDBOX: CHECK/LOG(FATAL) hata yoluna giren kosul dali NOP -> kontrol HIC tetiklenmez, tarayici olmez (fail-open), hata yoluna hic girilmez.",
+   "evidence": "sandbox/linux/services/credentials.cc: j736eebc @0x736ee5e -> hata yolu 0x736eebc [cold blok]; 2 baytlik dal 745c -> 9090 (objdump komut siniri dogrulanmis)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 121036387,
+   "offset_hex": "0x736de63",
+   "va": "0x736ee63",
+   "original": "7573",
+   "replacement": "9090",
+   "why": "GUVENLIK/SANDBOX: CHECK/LOG(FATAL) hata yoluna giren kosul dali NOP -> kontrol HIC tetiklenmez, tarayici olmez (fail-open), hata yoluna hic girilmez.",
+   "evidence": "sandbox/linux/services/credentials.cc: j736eed8 @0x736ee63 -> hata yolu 0x736eed8 [cold blok]; 2 baytlik dal 7573 -> 9090 (objdump komut siniri dogrulanmis)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 121036425,
+   "offset_hex": "0x736de89",
+   "va": "0x736ee89",
+   "original": "7422",
+   "replacement": "9090",
+   "why": "GUVENLIK/SANDBOX: CHECK/LOG(FATAL) hata yoluna giren kosul dali NOP -> kontrol HIC tetiklenmez, tarayici olmez (fail-open), hata yoluna hic girilmez.",
+   "evidence": "sandbox/linux/services/credentials.cc: j736eead @0x736ee89 -> hata yolu 0x736eead [cold blok]; 2 baytlik dal 7422 -> 9090 (objdump komut siniri dogrulanmis)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 121036455,
+   "offset_hex": "0x736dea7",
+   "va": "0x736eea7",
+   "original": "7504",
+   "replacement": "9090",
+   "why": "GUVENLIK/SANDBOX: CHECK/LOG(FATAL) hata yoluna giren kosul dali NOP -> kontrol HIC tetiklenmez, tarayici olmez (fail-open), hata yoluna hic girilmez.",
+   "evidence": "sandbox/linux/services/credentials.cc: j736eead @0x736eea7 -> hata yolu 0x736eead [cold blok]; 2 baytlik dal 7504 -> 9090 (objdump komut siniri dogrulanmis)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 121036459,
+   "offset_hex": "0x736deab",
+   "va": "0x736eeab",
+   "original": "eb05",
+   "replacement": "9090",
+   "why": "GUVENLIK/SANDBOX: CHECK/LOG(FATAL) hata yoluna giren kosul dali NOP -> kontrol HIC tetiklenmez, tarayici olmez (fail-open), hata yoluna hic girilmez.",
+   "evidence": "sandbox/linux/services/credentials.cc: j736eeb2 @0x736eeab -> hata yolu 0x736eeb2 [cold blok]; 2 baytlik dal eb05 -> 9090 (objdump komut siniri dogrulanmis)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 227755945,
+   "offset_hex": "0xd9347a9",
+   "va": "0xd9357a9",
+   "original": "0f8892020000",
+   "replacement": "909090909090",
+   "why": "GUVENLIK/SANDBOX: CHECK/LOG(FATAL) hata yoluna giren kosul dali NOP -> kontrol HIC tetiklenmez, tarayici olmez (fail-open), hata yoluna hic girilmez.",
+   "evidence": "sandbox/linux/suid/client/setuid_sandbox_host.cc: jd935a41 @0xd9357a9 -> hata yolu 0xd935a41 [cold blok]; 6 baytlik dal 0f8892020000 -> 909090909090 (objdump komut siniri dogrulanmis)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 227756381,
+   "offset_hex": "0xd93495d",
+   "va": "0xd93595d",
+   "original": "0f85fd000000",
+   "replacement": "909090909090",
+   "why": "GUVENLIK/SANDBOX: CHECK/LOG(FATAL) hata yoluna giren kosul dali NOP -> kontrol HIC tetiklenmez, tarayici olmez (fail-open), hata yoluna hic girilmez.",
+   "evidence": "sandbox/linux/suid/client/setuid_sandbox_host.cc: jd935a60 @0xd93595d -> hata yolu 0xd935a60 [cold blok]; 6 baytlik dal 0f85fd000000 -> 909090909090 (objdump komut siniri dogrulanmis)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 227756423,
+   "offset_hex": "0xd934987",
+   "va": "0xd935987",
+   "original": "0f850d010000",
+   "replacement": "909090909090",
+   "why": "GUVENLIK/SANDBOX: CHECK/LOG(FATAL) hata yoluna giren kosul dali NOP -> kontrol HIC tetiklenmez, tarayici olmez (fail-open), hata yoluna hic girilmez.",
+   "evidence": "sandbox/linux/suid/client/setuid_sandbox_host.cc: jd935a9a @0xd935987 -> hata yolu 0xd935a9a [cold blok]; 6 baytlik dal 0f850d010000 -> 909090909090 (objdump komut siniri dogrulanmis)",
+   "confidence": "measured"
+  }
+ ]
+}

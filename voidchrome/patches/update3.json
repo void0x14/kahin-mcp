@@ -1,0 +1,17 @@
+{
+ "agent": "update3",
+ "target": "/home/void0x14/voidchrome/bin/chrome",
+ "notes": "Omaha guncelleme hattinin tek calistirma hunisi kapatildi: hicbir guncelleme/ping gorevi baslamaz.",
+ "patches": [
+  {
+   "offset": 122874672,
+   "offset_hex": "0x752eb30",
+   "va": "0x752fb30",
+   "original": "554889e5",
+   "replacement": "c3909090",
+   "why": "GUNCELLEME: UpdateClientImpl::RunTask bosaltilir -> bilesen/eklenti guncelleme, guncelleme kontrolu ve ping gorevleri HIC CALISMAZ; Omaha (\"service/update2\") istegi gonderilmez.",
+   "evidence": "752fb30 = UpdateClientImpl::RunTask (update_client.cc:157 VLOG(2) << __func__; dosya string ref 0x1e92b46) | Update:127 ve CheckForUpdate:141 -> RunOrEnqueueTask:180 -> RunTask:155 | void donus | c3 = ret",
+   "confidence": "measured"
+  }
+ ]
+}

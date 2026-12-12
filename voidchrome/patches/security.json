@@ -1,0 +1,16 @@
+{
+ "agent": "security",
+ "target": "/home/void0x14/voidchrome/bin/chrome",
+ "patches": [
+  {
+   "offset": 160964615,
+   "offset_hex": "0x9982007",
+   "original": "31c088",
+   "replacement": "b00190",
+   "va": "0x9983007",
+   "why": "CRX imza dogrulama — dogrulama basarisizlik yolunu \"basarili\"a cevir (mov $1,%al). Extension imza dogrulamasi ATLANIR.",
+   "evidence": "objdump -d ile dogrulandi: 0x9982ffc mov $1,%al basari yolu",
+   "confidence": "measured"
+  }
+ ]
+}

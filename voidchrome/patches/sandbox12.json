@@ -1,0 +1,17 @@
+{
+ "agent": "sandbox12",
+ "target": "/home/void0x14/voidchrome/bin/chrome",
+ "notes": "Thread durdurma SONRASI procfs \"counted\" dogrulamasi atlandi (thread yine durdurulur; onceki GPU exit_code=133 cokmesi yok).",
+ "patches": [
+  {
+   "offset": 97626109,
+   "offset_hex": "0x5d1a7fd",
+   "va": "0x5d1b7fd",
+   "original": "e8ceb258ff",
+   "replacement": "9090909090",
+   "why": "SANDBOX: thread durdurma sonrasi procfs \"counted\" izlemesi (RunWhileTrue) atlanir -> thread yine durdurulur (cagiranin CHECK'i tutar) ama sandbox'in kernel sayma/izolasyon garantisi yapilmaz.",
+   "evidence": "5d1b640 = ThreadHelpers::ChangeThreadStateAndWatchProcFS (thread_helpers.cc:113-156; :135 thread->Stop(); :150 RunWhileTrue(cb, message)); 5d1b7fd: call 52a6ad0 = RunWhileTrue(IsThreadPresentInProcFS); 5d1b802: mov $1,%bl (basarili); 5d1b809: ret | e8 ce b2 58 ff -> 90 90 90 90 90",
+   "confidence": "measured"
+  }
+ ]
+}

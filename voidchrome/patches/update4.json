@@ -1,0 +1,27 @@
+{
+ "agent": "update4",
+ "target": "/home/void0x14/voidchrome/bin/chrome",
+ "notes": "Eklenti guncelleme kontrol zamanlayicilari kapatildi (CheckSoon + ScheduleNextCheck).",
+ "patches": [
+  {
+   "offset": 123177568,
+   "offset_hex": "0x7578a60",
+   "va": "0x7579a60",
+   "original": "554889e5",
+   "replacement": "c3909090",
+   "why": "GUNCELLEME: ExtensionUpdater::CheckSoon bosaltilir -> acilista eklenti guncelleme kontrolu tetiklenmez.",
+   "evidence": "7579a60 = ExtensionUpdater::CheckSoon (extension_updater.cc:286 ->PostTask(FROM_HERE, base::BindOnce(&ExtensionUpdater::DoCheckSoon ...))) | void donus | c3 = ret",
+   "confidence": "measured"
+  },
+  {
+   "offset": 123177904,
+   "offset_hex": "0x7578bb0",
+   "va": "0x7579bb0",
+   "original": "554889e5",
+   "replacement": "c3909090",
+   "why": "GUNCELLEME: ExtensionUpdater::ScheduleNextCheck bosaltilir -> periyodik eklenti guncelleme kontrolu zamanlanmaz (hicbir zaman Omaha kontrol istegi gonderilmez).",
+   "evidence": "7579bb0 = ExtensionUpdater::ScheduleNextCheck (extension_updater.cc:266 ->PostDelayedTask(FROM_HERE, base::BindOnce(&ExtensionUpdater::NextCheck ...))) | void donus | c3 = ret",
+   "confidence": "measured"
+  }
+ ]
+}

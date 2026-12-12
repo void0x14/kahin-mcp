@@ -1,0 +1,15 @@
+const fs=require('fs');
+const b=fs.readFileSync('/home/void0x14/voidchrome/bin/chrome');
+const o=0x1d9afbf;
+console.log('off 0x1d9afbf\'ten itibaren 20 bayt:');
+for(let i=0;i<20;i++) process.stdout.write(b[o+i].toString(16).padStart(2,'0')+' ');
+console.log();
+console.log('ASCII:', JSON.stringify(b.toString('latin1',o,o+20)));
+console.log();
+console.log('B "Google Chrome" = 12 karakter + null = 13 bayt');
+console.log('  b[o+0..o+11] = "Google Chrome"');
+console.log('  b[o+12] = 0x00 (null)');
+console.log('  b[o+13] = 0x67 (g) -> sonraki string "gnome"');
+console.log();
+console.log('b[o+12] = 0x' + b[o+12].toString(16));
+console.log('b[o+13] = 0x' + b[o+13].toString(16));

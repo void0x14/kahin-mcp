@@ -1,0 +1,17 @@
+{
+ "agent": "sandbox9",
+ "target": "/home/void0x14/voidchrome/bin/chrome",
+ "notes": "Namespace (PID/user) sandbox fork'u kalici olarak kapatildi: hicbir namespace olusturulmaz.",
+ "patches": [
+  {
+   "offset": 80219856,
+   "offset_hex": "0x4c80ed0",
+   "va": "0x4c81ed0",
+   "original": "554889e54157",
+   "replacement": "b8ffffffffc3",
+   "why": "SANDBOX: NamespaceSandbox::ForkInNewPidNamespace daima -1 (basarisiz) doner -> hicbir zaman yeni PID/user namespace olusturulmaz (clone(CLONE_NEWPID|CLONE_NEWUSER) cagrilmaz).",
+   "evidence": "4c81ed0 = NamespaceSandbox::ForkInNewPidNamespace (namespace_sandbox.cc:217; 4c81ee0: mov $0x20000011,%edi = CLONE_NEWPID|CLONE_NEWUSER|CLONE_FS|CLONE_VM; 4c81ee9: call clone; 4c81ef4: mov %ebx,%eax -> pid; 4c81f18: call 5d1ded0 = yetki dusurme) | pid_t donus | b8 ff ff ff ff = mov $-1,%eax | c3 = ret",
+   "confidence": "measured"
+  }
+ ]
+}

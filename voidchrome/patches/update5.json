@@ -1,0 +1,17 @@
+{
+ "agent": "update5",
+ "target": "/home/void0x14/voidchrome/bin/chrome",
+ "notes": "Bilesen guncelleme zamanlayicisi kurulmuyor (CrxUpdateService::Start bosaltildi).",
+ "patches": [
+  {
+   "offset": 102443344,
+   "offset_hex": "0x61b2950",
+   "va": "0x61b3950",
+   "original": "554889e5",
+   "replacement": "c3909090",
+   "why": "GUNCELLEME: CrxUpdateService::Start bosaltilir -> bilesen guncelleme zamanlayicisi hic kurulmaz; ilk/sonraki guncelleme denemesi yapilmaz, Omaha (\"service/update2\") istegi gonderilmez. Chromium'un kendi \"update_checks_disabled_\" erken-donus yoluyla ayni davranis.",
+   "evidence": "61b3950 = CrxUpdateService::Start (VLOG \"CrxUpdateService starting up. \" @0x218cbec; component_updater_service.cc:185-189 InitialDelay/NextCheckDelay; :191 scheduler_->Schedule(..., &CrxUpdateService::CheckForUpdates)) | void donus | c3 = ret",
+   "confidence": "measured"
+  }
+ ]
+}

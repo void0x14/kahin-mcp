@@ -1,0 +1,240 @@
+[
+ {
+  "fva": 80196880,
+  "fo": 80192784,
+  "srcs": [
+   "content/browser/zygote_host/zygote_host_impl_linux.cc"
+  ]
+ },
+ {
+  "fva": 80201088,
+  "fo": 80196992,
+  "srcs": [
+   "content/browser/sandbox_ipc_linux.cc"
+  ]
+ },
+ {
+  "fva": 80212016,
+  "fo": 80207920,
+  "srcs": [
+   "content/zygote/zygote_linux.cc"
+  ]
+ },
+ {
+  "fva": 80223136,
+  "fo": 80219040,
+  "srcs": [
+   "sandbox/linux/services/namespace_sandbox.cc"
+  ]
+ },
+ {
+  "fva": 83236592,
+  "fo": 83232496,
+  "srcs": [
+   "content/child/child_process_sandbox_support_impl_linux.cc"
+  ]
+ },
+ {
+  "fva": 86666400,
+  "fo": 86662304,
+  "srcs": [
+   "sandbox/linux/seccomp-bpf/sandbox_bpf.cc"
+  ]
+ },
+ {
+  "fva": 86666976,
+  "fo": 86662880,
+  "srcs": [
+   "sandbox/linux/seccomp-bpf/sandbox_bpf.cc"
+  ]
+ },
+ {
+  "fva": 86915376,
+  "fo": 86911280,
+  "srcs": [
+   "sandbox/linux/services/credentials.cc"
+  ]
+ },
+ {
+  "fva": 86915936,
+  "fo": 86911840,
+  "srcs": [
+   "sandbox/linux/services/credentials.cc"
+  ]
+ },
+ {
+  "fva": 89721968,
+  "fo": 89717872,
+  "srcs": [
+   "content/browser/sandbox_host_linux.cc"
+  ]
+ },
+ {
+  "fva": 96820528,
+  "fo": 96816432,
+  "srcs": [
+   "content/browser/zygote_host/zygote_host_impl_linux.cc"
+  ]
+ },
+ {
+  "fva": 97629488,
+  "fo": 97625392,
+  "srcs": [
+   "sandbox/policy/linux/sandbox_linux.cc"
+  ]
+ },
+ {
+  "fva": 97635072,
+  "fo": 97630976,
+  "srcs": [
+   "sandbox/policy/linux/sandbox_linux.cc"
+  ]
+ },
+ {
+  "fva": 97635968,
+  "fo": 97631872,
+  "srcs": [
+   "sandbox/policy/linux/sandbox_linux.cc"
+  ]
+ },
+ {
+  "fva": 97640144,
+  "fo": 97636048,
+  "srcs": [
+   "sandbox/linux/services/credentials.cc"
+  ]
+ },
+ {
+  "fva": 97640368,
+  "fo": 97636272,
+  "srcs": [
+   "sandbox/linux/services/credentials.cc"
+  ]
+ },
+ {
+  "fva": 97647760,
+  "fo": 97643664,
+  "srcs": [
+   "sandbox/policy/linux/sandbox_linux.cc"
+  ]
+ },
+ {
+  "fva": 121039856,
+  "fo": 121035760,
+  "srcs": [
+   "content/browser/zygote_host/zygote_host_impl_linux.cc"
+  ]
+ },
+ {
+  "fva": 121040384,
+  "fo": 121036288,
+  "srcs": [
+   "sandbox/linux/services/credentials.cc"
+  ]
+ },
+ {
+  "fva": 167675664,
+  "fo": 167671568,
+  "srcs": [
+   "content/browser/sandbox_ipc_linux.cc"
+  ]
+ },
+ {
+  "fva": 206121856,
+  "fo": 206117760,
+  "srcs": [
+   "content/zygote/zygote_linux.cc"
+  ]
+ },
+ {
+  "fva": 206122192,
+  "fo": 206118096,
+  "srcs": [
+   "content/zygote/zygote_linux.cc"
+  ]
+ },
+ {
+  "fva": 206122368,
+  "fo": 206118272,
+  "srcs": [
+   "content/zygote/zygote_linux.cc"
+  ]
+ },
+ {
+  "fva": 227724416,
+  "fo": 227720320,
+  "srcs": [
+   "sandbox/linux/services/credentials.cc"
+  ]
+ },
+ {
+  "fva": 227724544,
+  "fo": 227720448,
+  "srcs": [
+   "sandbox/linux/services/credentials.cc"
+  ]
+ },
+ {
+  "fva": 227724608,
+  "fo": 227720512,
+  "srcs": [
+   "sandbox/linux/services/credentials.cc"
+  ]
+ },
+ {
+  "fva": 227724672,
+  "fo": 227720576,
+  "srcs": [
+   "sandbox/linux/services/credentials.cc"
+  ]
+ },
+ {
+  "fva": 227727360,
+  "fo": 227723264,
+  "srcs": [
+   "sandbox/policy/linux/sandbox_linux.cc"
+  ]
+ },
+ {
+  "fva": 227727776,
+  "fo": 227723680,
+  "srcs": [
+   "sandbox/policy/linux/sandbox_linux.cc"
+  ]
+ },
+ {
+  "fva": 227733088,
+  "fo": 227728992,
+  "srcs": [
+   "sandbox/linux/syscall_broker/broker_host.cc"
+  ]
+ },
+ {
+  "fva": 227734160,
+  "fo": 227730064,
+  "srcs": [
+   "sandbox/linux/syscall_broker/broker_host.cc"
+  ]
+ },
+ {
+  "fva": 227757152,
+  "fo": 227753056,
+  "srcs": [
+   "sandbox/linux/seccomp-bpf/sandbox_bpf.cc"
+  ]
+ },
+ {
+  "fva": 227757728,
+  "fo": 227753632,
+  "srcs": [
+   "sandbox/linux/suid/client/setuid_sandbox_client.cc"
+  ]
+ },
+ {
+  "fva": 227758000,
+  "fo": 227753904,
+  "srcs": [
+   "sandbox/linux/suid/client/setuid_sandbox_client.cc"
+  ]
+ }
+]

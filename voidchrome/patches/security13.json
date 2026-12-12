@@ -1,0 +1,27 @@
+{
+ "agent": "security13",
+ "target": "/home/void0x14/voidchrome/bin/chrome",
+ "notes": "Safe Browsing veritabani + tehdit-listesi protokol yoneticisi hic kurulmuyor (SB listesi hic indirilmiyor).",
+ "patches": [
+  {
+   "offset": 243763822,
+   "offset_hex": "0xe878a6e",
+   "va": "0xe879a6e",
+   "original": "e88d020000",
+   "replacement": "9090909090",
+   "why": "GUVENLIK: Safe Browsing tehdit-listesi protokol yoneticisi hic kurulmaz -> SB listesi asla indirilmez/tazelenmez.",
+   "evidence": "e8799a0 = SBLocalDatabaseManager::StartOnUIThread (sb_local_database_manager.cc:700-715; :708 SetupUpdateProtocolManager; :709 SetupDatabase; :711 enabled_=true; :714 current_local_database_manager_=this); 0xe879a6e: call 0xe879d00 (SetupUpdateProtocolManager) -> 5x NOP | ud2 probu: CAGRILDI (canli yoldan cagriliyor)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 243763830,
+   "offset_hex": "0xe878a76",
+   "va": "0xe879a76",
+   "original": "e8b5050000",
+   "replacement": "9090909090",
+   "why": "GUVENLIK: Safe Browsing yerel hash veritabani hic kurulmaz -> SB listesi hicbir zaman indirilmez, veritabani dosyalari olusmaz.",
+   "evidence": "e8799a0 = SBLocalDatabaseManager::StartOnUIThread (sb_local_database_manager.cc:700-715; :709 SetupDatabase -> SBDatabase olusturur); 0xe879a76: call 0xe87a030 (SetupDatabase) -> 5x NOP; not: enabled_ bayragi (0xe879a7b) ve current_local_database_manager_ (0xe879a85) korunur, yasam dongusu bozulmaz",
+   "confidence": "measured"
+  }
+ ]
+}

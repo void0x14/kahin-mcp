@@ -1,0 +1,37 @@
+{
+ "agent": "sandbox7",
+ "target": "/home/void0x14/voidchrome/bin/chrome",
+ "notes": "Kalan sandbox giris noktalari: InitializeSandbox ve yetki (capability) yonetim zinciri tamamen etkisiz.",
+ "patches": [
+  {
+   "offset": 97631872,
+   "offset_hex": "0x5d1be80",
+   "va": "0x5d1ce80",
+   "original": "554889e5",
+   "replacement": "31c0c390",
+   "why": "SANDBOX: SandboxLinux::InitializeSandbox daima false doner (kNoSandbox yoluyla birebir ayni) -> sandbox politikasi hic kurulmaz: ne seccomp-BPF, ne namespace, ne setuid.",
+   "evidence": "5d1ce80 = SandboxLinux::InitializeSandbox (sandbox_linux.cc:345; :521-522 \"if (sandbox_type == kNoSandbox) return false;\") | bool donus | 31 c0 = xor %eax,%eax | c3 = ret",
+   "confidence": "measured"
+  },
+  {
+   "offset": 97635424,
+   "offset_hex": "0x5d1cc60",
+   "va": "0x5d1dc60",
+   "original": "554889e5",
+   "replacement": "b001c390",
+   "why": "SANDBOX: Credentials::DropAllCapabilitiesOnCurrentThread daima basarili doner -> yetki (capability) dusurme zinciri tamamen etkisiz.",
+   "evidence": "5d1dc60 = Credentials::DropAllCapabilitiesOnCurrentThread (credentials.cc:196-198; 5d1ded0 = icteki SetCapabilitiesOnCurrentThread, capset syscall'u orada) | bool donus | b0 01 = mov $1,%al | c3 = ret",
+   "confidence": "measured"
+  },
+  {
+   "offset": 227720032,
+   "offset_hex": "0xd92bb60",
+   "va": "0xd92cb60",
+   "original": "554889e5",
+   "replacement": "b001c390",
+   "why": "SANDBOX: Credentials::SetCapabilitiesOnCurrentThread daima basarili doner -> hicbir yetki degistirilmez (capset çağrılmaz).",
+   "evidence": "d92cb60 = Credentials::SetCapabilitiesOnCurrentThread (credentials.cc:201-218; 0xd92cb8a: call 5d1ded0 = icteki capset yolu) | bool donus | b0 01 = mov $1,%al | c3 = ret",
+   "confidence": "measured"
+  }
+ ]
+}

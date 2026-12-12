@@ -1,0 +1,106 @@
+{
+ "agent": "sandbox2",
+ "target": "/home/void0x14/voidchrome/bin/chrome",
+ "patches": [
+  {
+   "offset": 86660856,
+   "offset_hex": "0x52a56f8",
+   "original": "e8b34290fe",
+   "replacement": "b001909090",
+   "va": "0x52a66f8",
+   "why": "no-sandbox sorgusu: HasSwitch cagrisi yerine \"mov $1,%al\" (daima true). --no-sandbox bayragi YOKKEN de sandbox kurulmaz.",
+   "evidence": "no-sandbox LEA xref + call analizi ile belirlendi",
+   "confidence": "measured"
+  },
+  {
+   "offset": 97450807,
+   "offset_hex": "0x5cefb37",
+   "original": "e8749eebfd",
+   "replacement": "b001909090",
+   "va": "0x5cf0b37",
+   "why": "no-sandbox sorgusu: HasSwitch cagrisi yerine \"mov $1,%al\" (daima true). --no-sandbox bayragi YOKKEN de sandbox kurulmaz.",
+   "evidence": "no-sandbox LEA xref + call analizi ile belirlendi",
+   "confidence": "measured"
+  },
+  {
+   "offset": 97629493,
+   "offset_hex": "0x5d1b535",
+   "original": "e876e4e8fd",
+   "replacement": "b001909090",
+   "va": "0x5d1c535",
+   "why": "no-sandbox sorgusu: HasSwitch cagrisi yerine \"mov $1,%al\" (daima true). --no-sandbox bayragi YOKKEN de sandbox kurulmaz.",
+   "evidence": "no-sandbox LEA xref + call analizi ile belirlendi",
+   "confidence": "measured"
+  },
+  {
+   "offset": 97631057,
+   "offset_hex": "0x5d1bb51",
+   "original": "e85adee8fd",
+   "replacement": "b001909090",
+   "va": "0x5d1cb51",
+   "why": "no-sandbox sorgusu: HasSwitch cagrisi yerine \"mov $1,%al\" (daima true). --no-sandbox bayragi YOKKEN de sandbox kurulmaz.",
+   "evidence": "no-sandbox LEA xref + call analizi ile belirlendi",
+   "confidence": "measured"
+  },
+  {
+   "offset": 97632493,
+   "offset_hex": "0x5d1c0ed",
+   "original": "e8bed8e8fd",
+   "replacement": "b001909090",
+   "va": "0x5d1d0ed",
+   "why": "no-sandbox sorgusu: HasSwitch cagrisi yerine \"mov $1,%al\" (daima true). --no-sandbox bayragi YOKKEN de sandbox kurulmaz.",
+   "evidence": "no-sandbox LEA xref + call analizi ile belirlendi",
+   "confidence": "measured"
+  },
+  {
+   "offset": 97637355,
+   "offset_hex": "0x5d1d3eb",
+   "original": "e8c0c5e8fd",
+   "replacement": "b001909090",
+   "va": "0x5d1e3eb",
+   "why": "no-sandbox sorgusu: HasSwitch cagrisi yerine \"mov $1,%al\" (daima true). --no-sandbox bayragi YOKKEN de sandbox kurulmaz.",
+   "evidence": "no-sandbox LEA xref + call analizi ile belirlendi",
+   "confidence": "measured"
+  },
+  {
+   "offset": 102820560,
+   "offset_hex": "0x620ead0",
+   "original": "e8dbae99fd",
+   "replacement": "b001909090",
+   "va": "0x620fad0",
+   "why": "no-sandbox sorgusu: HasSwitch cagrisi yerine \"mov $1,%al\" (daima true). --no-sandbox bayragi YOKKEN de sandbox kurulmaz.",
+   "evidence": "no-sandbox LEA xref + call analizi ile belirlendi",
+   "confidence": "measured"
+  },
+  {
+   "offset": 109034368,
+   "offset_hex": "0x67fbb80",
+   "original": "e82bde3afd",
+   "replacement": "b001909090",
+   "va": "0x67fcb80",
+   "why": "no-sandbox sorgusu: HasSwitch cagrisi yerine \"mov $1,%al\" (daima true). --no-sandbox bayragi YOKKEN de sandbox kurulmaz.",
+   "evidence": "no-sandbox LEA xref + call analizi ile belirlendi",
+   "confidence": "measured"
+  },
+  {
+   "offset": 121035794,
+   "offset_hex": "0x736dc12",
+   "original": "e899bd83fc",
+   "replacement": "b001909090",
+   "va": "0x736ec12",
+   "why": "no-sandbox sorgusu: HasSwitch cagrisi yerine \"mov $1,%al\" (daima true). --no-sandbox bayragi YOKKEN de sandbox kurulmaz.",
+   "evidence": "no-sandbox LEA xref + call analizi ile belirlendi",
+   "confidence": "measured"
+  },
+  {
+   "offset": 121412122,
+   "offset_hex": "0x73c9a1a",
+   "original": "e891ff7dfc",
+   "replacement": "b001909090",
+   "va": "0x73caa1a",
+   "why": "no-sandbox sorgusu: HasSwitch cagrisi yerine \"mov $1,%al\" (daima true). --no-sandbox bayragi YOKKEN de sandbox kurulmaz.",
+   "evidence": "no-sandbox LEA xref + call analizi ile belirlendi",
+   "confidence": "measured"
+  }
+ ]
+}

@@ -1,0 +1,17 @@
+{
+ "agent": "security7",
+ "target": "/home/void0x14/voidchrome/bin/chrome",
+ "notes": "SB navigasyon iptali (CancelWithError) nötralize edildi: SB artık ne engel üretir ne iptal eder.",
+ "patches": [
+  {
+   "offset": 87118906,
+   "offset_hex": "0x531543a",
+   "va": "0x531643a",
+   "original": "ff5040",
+   "replacement": "31c090",
+   "why": "GUVENLIK: Safe Browsing navigasyon iptalini (delegate->CancelWithError) nötralize eder -> SB hicbir zaman navigasyonu iptal etmez, SB interstitial'i gosterilmez.",
+   "evidence": "531643a: call *0x40(%rax) = delegate->CancelWithError (ayni delegate'in vtable[18]=0x90 adresi 53162aa'da delegate->Resume() olarak cagrilir) | 31 c0 = xor %eax,%eax | 90 = nop",
+   "confidence": "measured"
+  }
+ ]
+}

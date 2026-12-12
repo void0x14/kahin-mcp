@@ -1,0 +1,47 @@
+{
+ "agent": "security6",
+ "target": "/home/void0x14/voidchrome/bin/chrome",
+ "notes": "Safe Browsing local veritabani kontrolleri kalici olarak etkisiz: hicbir URL/indirme \"tehlikeli\" ilan edilemez.",
+ "patches": [
+  {
+   "offset": 243759136,
+   "offset_hex": "0xe877820",
+   "va": "0xe878820",
+   "original": "554889e5",
+   "replacement": "b001c390",
+   "why": "GUVENLIK: Safe Browsing local veritabani gecme kontrolu (CheckBrowseUrl) daima \"kontrol gerekmiyor\" doner -> hicbir URL \"tehlikeli\" ilan edilemez, navigasyon engellenemez.",
+   "evidence": "e878820 = SBLocalDatabaseManager::CheckBrowseUrl (sb_local_database_manager.cc:466; :483-485 \"if (!enabled_ || !CanCheckUrl(url)) return true;\"; :487 HandleCheck) | bool donus | b0 01 = mov $1,%al | c3 = ret",
+   "confidence": "measured"
+  },
+  {
+   "offset": 243760384,
+   "offset_hex": "0xe877d00",
+   "va": "0xe878d00",
+   "original": "554889e5",
+   "replacement": "b001c390",
+   "why": "GUVENLIK: Tehlikeli indirme korumasinin veritabani kontrolu (CheckDownloadUrl) daima \"kontrol gerekmiyor\" doner -> indirmeler hicbir zaman tehlikeli olarak isaretlenemez.",
+   "evidence": "e878d00 = SBLocalDatabaseManager::CheckDownloadUrl (sb_local_database_manager.cc:499; :508-510 \"if (!enabled_ || url_chain.empty()) return true;\") | bool donus | b0 01 = mov $1,%al | c3 = ret",
+   "confidence": "measured"
+  },
+  {
+   "offset": 243760752,
+   "offset_hex": "0xe877e70",
+   "va": "0xe878e70",
+   "original": "554889e5",
+   "replacement": "b001c390",
+   "why": "GUVENLIK: SB local veritabani eklenti kimligi kontrolu (CheckExtensionIDs) daima \"kontrol gerekmiyor\" doner.",
+   "evidence": "e878e70 = SBLocalDatabaseManager::CheckExtensionIDs (sb_local_database_manager.cc:521) | bool donus | b0 01 = mov $1,%al | c3 = ret",
+   "confidence": "measured"
+  },
+  {
+   "offset": 122375824,
+   "offset_hex": "0x74b4e90",
+   "va": "0x74b5e90",
+   "original": "554889e5",
+   "replacement": "b001c390",
+   "why": "GUVENLIK: SB alt kaynak filtre (subresource filter) kontrolu daima \"kontrol gerekmiyor\" doner.",
+   "evidence": "74b5e90 = SBLocalDatabaseManager::CheckUrlForSubresourceFilter (sb_local_database_manager.cc:611) | bool donus | b0 01 = mov $1,%al | c3 = ret",
+   "confidence": "measured"
+  }
+ ]
+}

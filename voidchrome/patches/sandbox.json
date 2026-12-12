@@ -1,0 +1,56 @@
+{
+ "agent": "sandbox",
+ "target": "/home/void0x14/voidchrome/bin/chrome",
+ "patches": [
+  {
+   "offset": 86662304,
+   "offset_hex": "0x52a5ca0",
+   "original": "554889e541574156",
+   "replacement": "c6471001c3909090",
+   "va": "0x52a6ca0",
+   "why": "SandboxBPF::ApplyPolicy — policy zaten uygulandi bayragini (policy+0x10) set edip hemen don. seccomp-BPF hic kurulmaz.",
+   "evidence": "objdump -d ile dogrulandi",
+   "confidence": "measured"
+  },
+  {
+   "offset": 80219040,
+   "offset_hex": "0x4c80ba0",
+   "original": "554889e541574156",
+   "replacement": "b001c39090909090",
+   "va": "0x4c81ba0",
+   "why": "NamespaceSandbox::Create — her zaman basarili don. CLONE_NEWUSER namespace hic olusmaz, sigaction kurulmaz.",
+   "evidence": "objdump -d ile dogrulandi",
+   "confidence": "measured"
+  },
+  {
+   "offset": 97631064,
+   "offset_hex": "0x5d1bb58",
+   "original": "7534",
+   "replacement": "7434",
+   "va": "0x5d1cb58",
+   "why": "SetuidSandboxClient — \"no-sandbox\" switch sorgusunu daima TRUE yap (jne->je). setuid chrome-sandbox hic baslatilmaz.",
+   "evidence": "objdump -d ile dogrulandi",
+   "confidence": "measured"
+  },
+  {
+   "offset": 227753632,
+   "offset_hex": "0xd933ea0",
+   "original": "554889e541565348",
+   "replacement": "c390909090909090",
+   "va": "0xd934ea0",
+   "why": "setuid_sandbox_client — fonksiyonu tamamen bosalt (ret). setuid sandbox helper hic calismaz.",
+   "evidence": "objdump -d ile dogrulandi",
+   "confidence": "measured"
+  },
+  {
+   "offset": 227728992,
+   "offset_hex": "0xd92de60",
+   "original": "554889e541574156",
+   "replacement": "c390909090909090",
+   "va": "0xd92ee60",
+   "why": "SyscallBrokerHost — fonksiyonu bosalt (ret). syscall broker hic baslamaz, dogrudan syscall kullanilir.",
+   "evidence": "objdump -d ile dogrulandi",
+   "confidence": "measured"
+  }
+ ]
+}

@@ -1,0 +1,37 @@
+{
+ "agent": "sandbox14",
+ "target": "/home/void0x14/voidchrome/bin/chrome",
+ "notes": "Kalan sandbox kopyalari ve bekleme dongusu kapatildi (MoveToNewUserNS 2. kopya, RunWhileTrue, SUID launch ortami).",
+ "patches": [
+  {
+   "offset": 86911280,
+   "offset_hex": "0x52e2930",
+   "va": "0x52e3930",
+   "original": "554889e5",
+   "replacement": "31c0c390",
+   "why": "SANDBOX: Credentials::MoveToNewUserNS (2. kopya) daima false doner -> unshare(CLONE_NEWUSER) ve uid/gid map kurulumu hicbir kopyadan yapilmaz.",
+   "evidence": "52e3930 = Credentials::MoveToNewUserNS kopyasi (credentials.cc:320-343; :332 VLOG \"Looks like unprivileged CLONE_NEWUSER may not be available\"; 0x52e3a16: call d92cd00 = MoveToNewUserNS ana kopyasi, zaten false) | bool donus | 31 c0 = xor %eax,%eax | c3 = ret",
+   "confidence": "measured"
+  },
+  {
+   "offset": 86661840,
+   "offset_hex": "0x52a5ad0",
+   "va": "0x52a6ad0",
+   "original": "554889e5",
+   "replacement": "31c0c390",
+   "why": "SANDBOX: procfs bekleme dongusu (RunWhileTrue) kalici olarak etkisiz -> sandbox'in thread sayma/izolasyon izlemesi hic calismaz.",
+   "evidence": "52a6ad0 = ThreadHelpers::RunWhileTrue (thread_helpers.cc; 0x5d1b7fd: call 52a6ad0 = ChangeThreadStateAndWatchProcFS icindeki bekleme; 0x52a6ae7: xor %ebx,%ebx -> dongu) | void donus | 31 c0 = xor %eax,%eax | c3 = ret",
+   "confidence": "measured"
+  },
+  {
+   "offset": 227755648,
+   "offset_hex": "0xd934680",
+   "va": "0xd935680",
+   "original": "554889e5",
+   "replacement": "31c0c390",
+   "why": "SANDBOX: SUID helper icin launch ortami/parametreleri hazirlanmaz -> setuid sandbox yolu tamamen etkisiz.",
+   "evidence": "d935680 = SetuidSandboxHost::SetupLaunchEnvironment/SetupLaunchOptions (setuid_sandbox_host.cc:181-206; 0xd93569b: movb $1,0x58(%rsi) = helper bayragi; 0xd93569f: lea 0x2dfb4f3 = \"CHROME_DEVEL_SANDBOX\" ortam degiskeni) | void donus | 31 c0 = xor %eax,%eax | c3 = ret",
+   "confidence": "measured"
+  }
+ ]
+}

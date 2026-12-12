@@ -1,0 +1,247 @@
+{
+ "agent": "security16",
+ "target": "/home/void0x14/voidchrome/bin/chrome",
+ "notes": "Guvenlik dosyalarindaki kalan linkli kod: ud2 probu ile \"HIC CAGRILMADI\" kanitlandi -> no-op ile etkisiz.",
+ "patches": [
+  {
+   "offset": 120772464,
+   "offset_hex": "0x732d770",
+   "va": "0x732e770",
+   "original": "554889e5",
+   "replacement": "31c0c390",
+   "why": "GUVENLIK: calisma zamaninda cagrilmadigi kanitlanan linkli guvenlik fonksiyonu tamamen etkisiz -> govde no-op, hicbir zaman bir sey yapmaz.",
+   "evidence": "0x732e770 linkli fonksiyon (dosya yolu referansi mevcut); ud2 (SIGILL) erisilebilirlik probu: HIC CAGRILMADI -> runtime'da cagrilmadi; 4 baytlik prolog (55 48 89 e5) yerine 4 baytlik no-op (31 c0 90 90 = xor eax,eax; ret)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 120773568,
+   "offset_hex": "0x732dbc0",
+   "va": "0x732ebc0",
+   "original": "554889e5",
+   "replacement": "31c0c390",
+   "why": "GUVENLIK: calisma zamaninda cagrilmadigi kanitlanan linkli guvenlik fonksiyonu tamamen etkisiz -> govde no-op, hicbir zaman bir sey yapmaz.",
+   "evidence": "0x732ebc0 linkli fonksiyon (dosya yolu referansi mevcut); ud2 (SIGILL) erisilebilirlik probu: HIC CAGRILMADI -> runtime'da cagrilmadi; 4 baytlik prolog (55 48 89 e5) yerine 4 baytlik no-op (31 c0 90 90 = xor eax,eax; ret)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 120774144,
+   "offset_hex": "0x732de00",
+   "va": "0x732ee00",
+   "original": "554889e5",
+   "replacement": "31c0c390",
+   "why": "GUVENLIK: calisma zamaninda cagrilmadigi kanitlanan linkli guvenlik fonksiyonu tamamen etkisiz -> govde no-op, hicbir zaman bir sey yapmaz.",
+   "evidence": "0x732ee00 linkli fonksiyon (dosya yolu referansi mevcut); ud2 (SIGILL) erisilebilirlik probu: HIC CAGRILMADI -> runtime'da cagrilmadi; 4 baytlik prolog (55 48 89 e5) yerine 4 baytlik no-op (31 c0 90 90 = xor eax,eax; ret)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 120775216,
+   "offset_hex": "0x732e230",
+   "va": "0x732f230",
+   "original": "554889e5",
+   "replacement": "31c0c390",
+   "why": "GUVENLIK: calisma zamaninda cagrilmadigi kanitlanan linkli guvenlik fonksiyonu tamamen etkisiz -> govde no-op, hicbir zaman bir sey yapmaz.",
+   "evidence": "0x732f230 linkli fonksiyon (dosya yolu referansi mevcut); ud2 (SIGILL) erisilebilirlik probu: HIC CAGRILMADI -> runtime'da cagrilmadi; 4 baytlik prolog (55 48 89 e5) yerine 4 baytlik no-op (31 c0 90 90 = xor eax,eax; ret)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 243757632,
+   "offset_hex": "0xe877240",
+   "va": "0xe878240",
+   "original": "554889e5",
+   "replacement": "31c0c390",
+   "why": "GUVENLIK: calisma zamaninda cagrilmadigi kanitlanan linkli guvenlik fonksiyonu tamamen etkisiz -> govde no-op, hicbir zaman bir sey yapmaz.",
+   "evidence": "0xe878240 linkli fonksiyon (dosya yolu referansi mevcut); ud2 (SIGILL) erisilebilirlik probu: HIC CAGRILMADI -> runtime'da cagrilmadi; 4 baytlik prolog (55 48 89 e5) yerine 4 baytlik no-op (31 c0 90 90 = xor eax,eax; ret)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 243758080,
+   "offset_hex": "0xe877400",
+   "va": "0xe878400",
+   "original": "554889e5",
+   "replacement": "31c0c390",
+   "why": "GUVENLIK: calisma zamaninda cagrilmadigi kanitlanan linkli guvenlik fonksiyonu tamamen etkisiz -> govde no-op, hicbir zaman bir sey yapmaz.",
+   "evidence": "0xe878400 linkli fonksiyon (dosya yolu referansi mevcut); ud2 (SIGILL) erisilebilirlik probu: HIC CAGRILMADI -> runtime'da cagrilmadi; 4 baytlik prolog (55 48 89 e5) yerine 4 baytlik no-op (31 c0 90 90 = xor eax,eax; ret)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 243758512,
+   "offset_hex": "0xe8775b0",
+   "va": "0xe8785b0",
+   "original": "554889e5",
+   "replacement": "31c0c390",
+   "why": "GUVENLIK: calisma zamaninda cagrilmadigi kanitlanan linkli guvenlik fonksiyonu tamamen etkisiz -> govde no-op, hicbir zaman bir sey yapmaz.",
+   "evidence": "0xe8785b0 linkli fonksiyon (dosya yolu referansi mevcut); ud2 (SIGILL) erisilebilirlik probu: HIC CAGRILMADI -> runtime'da cagrilmadi; 4 baytlik prolog (55 48 89 e5) yerine 4 baytlik no-op (31 c0 90 90 = xor eax,eax; ret)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 243761392,
+   "offset_hex": "0xe8780f0",
+   "va": "0xe8790f0",
+   "original": "554889e5",
+   "replacement": "31c0c390",
+   "why": "GUVENLIK: calisma zamaninda cagrilmadigi kanitlanan linkli guvenlik fonksiyonu tamamen etkisiz -> govde no-op, hicbir zaman bir sey yapmaz.",
+   "evidence": "0xe8790f0 linkli fonksiyon (dosya yolu referansi mevcut); ud2 (SIGILL) erisilebilirlik probu: HIC CAGRILMADI -> runtime'da cagrilmadi; 4 baytlik prolog (55 48 89 e5) yerine 4 baytlik no-op (31 c0 90 90 = xor eax,eax; ret)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 243762448,
+   "offset_hex": "0xe878510",
+   "va": "0xe879510",
+   "original": "554889e5",
+   "replacement": "31c0c390",
+   "why": "GUVENLIK: calisma zamaninda cagrilmadigi kanitlanan linkli guvenlik fonksiyonu tamamen etkisiz -> govde no-op, hicbir zaman bir sey yapmaz.",
+   "evidence": "0xe879510 linkli fonksiyon (dosya yolu referansi mevcut); ud2 (SIGILL) erisilebilirlik probu: HIC CAGRILMADI -> runtime'da cagrilmadi; 4 baytlik prolog (55 48 89 e5) yerine 4 baytlik no-op (31 c0 90 90 = xor eax,eax; ret)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 243762992,
+   "offset_hex": "0xe878730",
+   "va": "0xe879730",
+   "original": "554889e5",
+   "replacement": "31c0c390",
+   "why": "GUVENLIK: calisma zamaninda cagrilmadigi kanitlanan linkli guvenlik fonksiyonu tamamen etkisiz -> govde no-op, hicbir zaman bir sey yapmaz.",
+   "evidence": "0xe879730 linkli fonksiyon (dosya yolu referansi mevcut); ud2 (SIGILL) erisilebilirlik probu: HIC CAGRILMADI -> runtime'da cagrilmadi; 4 baytlik prolog (55 48 89 e5) yerine 4 baytlik no-op (31 c0 90 90 = xor eax,eax; ret)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 243763424,
+   "offset_hex": "0xe8788e0",
+   "va": "0xe8798e0",
+   "original": "554889e5",
+   "replacement": "31c0c390",
+   "why": "GUVENLIK: calisma zamaninda cagrilmadigi kanitlanan linkli guvenlik fonksiyonu tamamen etkisiz -> govde no-op, hicbir zaman bir sey yapmaz.",
+   "evidence": "0xe8798e0 linkli fonksiyon (dosya yolu referansi mevcut); ud2 (SIGILL) erisilebilirlik probu: HIC CAGRILMADI -> runtime'da cagrilmadi; 4 baytlik prolog (55 48 89 e5) yerine 4 baytlik no-op (31 c0 90 90 = xor eax,eax; ret)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 243767888,
+   "offset_hex": "0xe879a50",
+   "va": "0xe87aa50",
+   "original": "554889e5",
+   "replacement": "31c0c390",
+   "why": "GUVENLIK: calisma zamaninda cagrilmadigi kanitlanan linkli guvenlik fonksiyonu tamamen etkisiz -> govde no-op, hicbir zaman bir sey yapmaz.",
+   "evidence": "0xe87aa50 linkli fonksiyon (dosya yolu referansi mevcut); ud2 (SIGILL) erisilebilirlik probu: HIC CAGRILMADI -> runtime'da cagrilmadi; 4 baytlik prolog (55 48 89 e5) yerine 4 baytlik no-op (31 c0 90 90 = xor eax,eax; ret)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 243768592,
+   "offset_hex": "0xe879d10",
+   "va": "0xe87ad10",
+   "original": "554889e5",
+   "replacement": "31c0c390",
+   "why": "GUVENLIK: calisma zamaninda cagrilmadigi kanitlanan linkli guvenlik fonksiyonu tamamen etkisiz -> govde no-op, hicbir zaman bir sey yapmaz.",
+   "evidence": "0xe87ad10 linkli fonksiyon (dosya yolu referansi mevcut); ud2 (SIGILL) erisilebilirlik probu: HIC CAGRILMADI -> runtime'da cagrilmadi; 4 baytlik prolog (55 48 89 e5) yerine 4 baytlik no-op (31 c0 90 90 = xor eax,eax; ret)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 243769568,
+   "offset_hex": "0xe87a0e0",
+   "va": "0xe87b0e0",
+   "original": "554889e5",
+   "replacement": "31c0c390",
+   "why": "GUVENLIK: calisma zamaninda cagrilmadigi kanitlanan linkli guvenlik fonksiyonu tamamen etkisiz -> govde no-op, hicbir zaman bir sey yapmaz.",
+   "evidence": "0xe87b0e0 linkli fonksiyon (dosya yolu referansi mevcut); ud2 (SIGILL) erisilebilirlik probu: HIC CAGRILMADI -> runtime'da cagrilmadi; 4 baytlik prolog (55 48 89 e5) yerine 4 baytlik no-op (31 c0 90 90 = xor eax,eax; ret)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 243770128,
+   "offset_hex": "0xe87a310",
+   "va": "0xe87b310",
+   "original": "554889e5",
+   "replacement": "31c0c390",
+   "why": "GUVENLIK: calisma zamaninda cagrilmadigi kanitlanan linkli guvenlik fonksiyonu tamamen etkisiz -> govde no-op, hicbir zaman bir sey yapmaz.",
+   "evidence": "0xe87b310 linkli fonksiyon (dosya yolu referansi mevcut); ud2 (SIGILL) erisilebilirlik probu: HIC CAGRILMADI -> runtime'da cagrilmadi; 4 baytlik prolog (55 48 89 e5) yerine 4 baytlik no-op (31 c0 90 90 = xor eax,eax; ret)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 243771264,
+   "offset_hex": "0xe87a780",
+   "va": "0xe87b780",
+   "original": "554889e5",
+   "replacement": "31c0c390",
+   "why": "GUVENLIK: calisma zamaninda cagrilmadigi kanitlanan linkli guvenlik fonksiyonu tamamen etkisiz -> govde no-op, hicbir zaman bir sey yapmaz.",
+   "evidence": "0xe87b780 linkli fonksiyon (dosya yolu referansi mevcut); ud2 (SIGILL) erisilebilirlik probu: HIC CAGRILMADI -> runtime'da cagrilmadi; 4 baytlik prolog (55 48 89 e5) yerine 4 baytlik no-op (31 c0 90 90 = xor eax,eax; ret)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 243772576,
+   "offset_hex": "0xe87aca0",
+   "va": "0xe87bca0",
+   "original": "554889e5",
+   "replacement": "31c0c390",
+   "why": "GUVENLIK: calisma zamaninda cagrilmadigi kanitlanan linkli guvenlik fonksiyonu tamamen etkisiz -> govde no-op, hicbir zaman bir sey yapmaz.",
+   "evidence": "0xe87bca0 linkli fonksiyon (dosya yolu referansi mevcut); ud2 (SIGILL) erisilebilirlik probu: HIC CAGRILMADI -> runtime'da cagrilmadi; 4 baytlik prolog (55 48 89 e5) yerine 4 baytlik no-op (31 c0 90 90 = xor eax,eax; ret)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 243774544,
+   "offset_hex": "0xe87b450",
+   "va": "0xe87c450",
+   "original": "554889e5",
+   "replacement": "31c0c390",
+   "why": "GUVENLIK: calisma zamaninda cagrilmadigi kanitlanan linkli guvenlik fonksiyonu tamamen etkisiz -> govde no-op, hicbir zaman bir sey yapmaz.",
+   "evidence": "0xe87c450 linkli fonksiyon (dosya yolu referansi mevcut); ud2 (SIGILL) erisilebilirlik probu: HIC CAGRILMADI -> runtime'da cagrilmadi; 4 baytlik prolog (55 48 89 e5) yerine 4 baytlik no-op (31 c0 90 90 = xor eax,eax; ret)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 243776624,
+   "offset_hex": "0xe87bc70",
+   "va": "0xe87cc70",
+   "original": "554889e5",
+   "replacement": "31c0c390",
+   "why": "GUVENLIK: calisma zamaninda cagrilmadigi kanitlanan linkli guvenlik fonksiyonu tamamen etkisiz -> govde no-op, hicbir zaman bir sey yapmaz.",
+   "evidence": "0xe87cc70 linkli fonksiyon (dosya yolu referansi mevcut); ud2 (SIGILL) erisilebilirlik probu: HIC CAGRILMADI -> runtime'da cagrilmadi; 4 baytlik prolog (55 48 89 e5) yerine 4 baytlik no-op (31 c0 90 90 = xor eax,eax; ret)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 243777040,
+   "offset_hex": "0xe87be10",
+   "va": "0xe87ce10",
+   "original": "554889e5",
+   "replacement": "31c0c390",
+   "why": "GUVENLIK: calisma zamaninda cagrilmadigi kanitlanan linkli guvenlik fonksiyonu tamamen etkisiz -> govde no-op, hicbir zaman bir sey yapmaz.",
+   "evidence": "0xe87ce10 linkli fonksiyon (dosya yolu referansi mevcut); ud2 (SIGILL) erisilebilirlik probu: HIC CAGRILMADI -> runtime'da cagrilmadi; 4 baytlik prolog (55 48 89 e5) yerine 4 baytlik no-op (31 c0 90 90 = xor eax,eax; ret)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 243778960,
+   "offset_hex": "0xe87c590",
+   "va": "0xe87d590",
+   "original": "554889e5",
+   "replacement": "31c0c390",
+   "why": "GUVENLIK: calisma zamaninda cagrilmadigi kanitlanan linkli guvenlik fonksiyonu tamamen etkisiz -> govde no-op, hicbir zaman bir sey yapmaz.",
+   "evidence": "0xe87d590 linkli fonksiyon (dosya yolu referansi mevcut); ud2 (SIGILL) erisilebilirlik probu: HIC CAGRILMADI -> runtime'da cagrilmadi; 4 baytlik prolog (55 48 89 e5) yerine 4 baytlik no-op (31 c0 90 90 = xor eax,eax; ret)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 243818032,
+   "offset_hex": "0xe885e30",
+   "va": "0xe886e30",
+   "original": "554889e5",
+   "replacement": "31c0c390",
+   "why": "GUVENLIK: calisma zamaninda cagrilmadigi kanitlanan linkli guvenlik fonksiyonu tamamen etkisiz -> govde no-op, hicbir zaman bir sey yapmaz.",
+   "evidence": "0xe886e30 linkli fonksiyon (dosya yolu referansi mevcut); ud2 (SIGILL) erisilebilirlik probu: HIC CAGRILMADI -> runtime'da cagrilmadi; 4 baytlik prolog (55 48 89 e5) yerine 4 baytlik no-op (31 c0 90 90 = xor eax,eax; ret)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 198161760,
+   "offset_hex": "0xbcfb560",
+   "va": "0xbcfc560",
+   "original": "554889e5",
+   "replacement": "31c0c390",
+   "why": "GUVENLIK: calisma zamaninda cagrilmadigi kanitlanan linkli guvenlik fonksiyonu tamamen etkisiz -> govde no-op, hicbir zaman bir sey yapmaz.",
+   "evidence": "0xbcfc560 linkli fonksiyon (dosya yolu referansi mevcut); ud2 (SIGILL) erisilebilirlik probu: HIC CAGRILMADI -> runtime'da cagrilmadi; 4 baytlik prolog (55 48 89 e5) yerine 4 baytlik no-op (31 c0 90 90 = xor eax,eax; ret)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 198162464,
+   "offset_hex": "0xbcfb820",
+   "va": "0xbcfc820",
+   "original": "554889e5",
+   "replacement": "31c0c390",
+   "why": "GUVENLIK: calisma zamaninda cagrilmadigi kanitlanan linkli guvenlik fonksiyonu tamamen etkisiz -> govde no-op, hicbir zaman bir sey yapmaz.",
+   "evidence": "0xbcfc820 linkli fonksiyon (dosya yolu referansi mevcut); ud2 (SIGILL) erisilebilirlik probu: HIC CAGRILMADI -> runtime'da cagrilmadi; 4 baytlik prolog (55 48 89 e5) yerine 4 baytlik no-op (31 c0 90 90 = xor eax,eax; ret)",
+   "confidence": "measured"
+  }
+ ]
+}

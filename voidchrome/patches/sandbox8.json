@@ -1,0 +1,37 @@
+{
+ "agent": "sandbox8",
+ "target": "/home/void0x14/voidchrome/bin/chrome",
+ "notes": "Dosya sistemi izolasyonu (chroot) ve kalan yetki kimlik-haritasi yollari etkisizlestirildi.",
+ "patches": [
+  {
+   "offset": 227720640,
+   "offset_hex": "0xd92bdc0",
+   "va": "0xd92cdc0",
+   "original": "554889e5",
+   "replacement": "b001c390",
+   "why": "SANDBOX: Credentials::DropFileSystemAccess daima basarili doner -> chroot(\"/proc/self/fdinfo/\") ve chdir(\"/\") HIC yapilmaz; dosya sistemi izolasyonu tamamen yok.",
+   "evidence": "d92cdc0 = Credentials::DropFileSystemAccess (credentials.cc:344-352; CHECK(\"sys_chroot(\\\"/proc/self/fdinfo/\\\") == 0\") + CHECK(chdir(\"/\") == 0)) | bool donus | b0 01 = mov $1,%al | c3 = ret",
+   "confidence": "measured"
+  },
+  {
+   "offset": 227720256,
+   "offset_hex": "0xd92bc40",
+   "va": "0xd92cc40",
+   "original": "554889e5",
+   "replacement": "b001c390",
+   "why": "SANDBOX: Credentials::SetCapabilities daima basarili doner -> yetki (capability) zincirinin dis ucu da etkisiz.",
+   "evidence": "d92cc40 = Credentials::SetCapabilities (credentials.cc:221-232; 0xd92cc60: call d92cb60 = SetCapabilitiesOnCurrentThread) | bool donus | b0 01 = mov $1,%al | c3 = ret",
+   "confidence": "measured"
+  },
+  {
+   "offset": 227719952,
+   "offset_hex": "0xd92bb10",
+   "va": "0xd92cb10",
+   "original": "554889e5",
+   "replacement": "b001c390",
+   "why": "SANDBOX: Credentials::SetGidAndUidMaps (2. kopya) daima basarili doner -> /proc/self/gid_map ve /proc/self/uid_map dosyalarina hic yazilmaz.",
+   "evidence": "d92cb10 = Credentials::SetGidAndUidMaps kopyasi (credentials.cc:163-177; 0xd92cb2e: lea \"/proc/self/gid_map\" 0x2dfa960; 0xd92cb41: lea \"/proc/self/uid_map\" 0x2dfa980) | bool donus | b0 01 = mov $1,%al | c3 = ret",
+   "confidence": "measured"
+  }
+ ]
+}

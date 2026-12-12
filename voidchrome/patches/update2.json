@@ -1,0 +1,27 @@
+{
+ "agent": "update2",
+ "target": "/home/void0x14/voidchrome/bin/chrome",
+ "notes": "Bilesen/eklenti (Omaha chromecrx) guncelleme istekleri kapatildi: hem zamanlanmis (CheckForUpdates) hem on-demand (OnDemandUpdate) yollari bosaltildi.",
+ "patches": [
+  {
+   "offset": 234082112,
+   "offset_hex": "0xdf3cf40",
+   "va": "0xdf3df40",
+   "original": "554889e5",
+   "replacement": "31c0c390",
+   "why": "GUNCELLEME: CrxUpdateService::CheckForUpdates daima false doner -> bilesen/eklenti Omaha (\"chromecrx\") guncelleme istegi HIC GONDERILMEZ. Otomatik guncelleme zamanlayicisi bos kalir.",
+   "evidence": "df3df40 = CrxUpdateService::CheckForUpdates (component_updater_service.cc:467 FROM_HERE std::move(on_finished) / :474 UpdateClient::Update) | rdi=this, rsi=on_finished, bool donus | 31 c0 = xor %eax,%eax | c3 = ret",
+   "confidence": "measured"
+  },
+  {
+   "offset": 115404736,
+   "offset_hex": "0x6e0efc0",
+   "va": "0x6e0ffc0",
+   "original": "554889e5",
+   "replacement": "c3909090",
+   "why": "GUNCELLEME: CrxUpdateService::OnDemandUpdate bosaltilir -> kullaniciya/on-demand tetiklenen bilesen guncelleme istegi de yapilmaz.",
+   "evidence": "6e0ffc0 = CrxUpdateService::OnDemandUpdate (component_updater_service.cc:401 FROM_HERE base::BindOnce(std::move(callback), ...) | void donus | c3 = ret",
+   "confidence": "measured"
+  }
+ ]
+}

@@ -1,0 +1,13 @@
+const fs=require('fs');
+const b=fs.readFileSync('/home/void0x14/voidchrome/bin/chrome');
+const o=0x1d9afbf;
+let st=o; while(st>0 && b[st-1]>=0x20 && b[st-1]<0x7f) st--;
+const full=b.toString('latin1',st,st+40).split('\0')[0];
+console.log('tam string baslangic: 0x'+st.toString(16));
+console.log('tam string:', JSON.stringify(full));
+console.log('UZUNLUK:', Buffer.byteLength(full,'latin1'));
+console.log('hex:', b.slice(st,st+Buffer.byteLength(full,'latin1')).toString('hex'));
+console.log('');
+console.log('0x1d9afbf -> orijinalin ICINDE kalmis');
+console.log('sonuc: 0x1d9afbf icin 12 baytlik degil, tam stringin basindan baslamak gerekiyor');
+console.log('TAM STRING ADRESI: 0x'+st.toString(16)+'  uzunluk '+Buffer.byteLength(full,'latin1'));

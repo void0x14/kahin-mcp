@@ -1,0 +1,97 @@
+{
+ "agent": "sandbox17",
+ "target": "/home/void0x14/voidchrome/bin/chrome",
+ "notes": "Sandbox dosyalarindaki kalan linkli kod: ud2 probu ile \"HIC CAGRILMADI\" kanitlandi -> no-op ile etkisiz.",
+ "patches": [
+  {
+   "offset": 97636272,
+   "offset_hex": "0x5d1cfb0",
+   "va": "0x5d1dfb0",
+   "original": "554889e5",
+   "replacement": "31c0c390",
+   "why": "SANDBOX: calisma zamaninda cagrilmadigi kanitlanan linkli sandbox fonksiyonu tamamen etkisiz -> govde no-op, hicbir zaman bir sey yapmaz.",
+   "evidence": "0x5d1dfb0 linkli fonksiyon (dosya yolu referansi mevcut); ud2 (SIGILL) erisilebilirlik probu: HIC CAGRILMADI -> runtime'da cagrilmadi; 4 baytlik prolog (55 48 89 e5) yerine 4 baytlik no-op (31 c0 90 90 = xor eax,eax; ret)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 227720512,
+   "offset_hex": "0xd92bd40",
+   "va": "0xd92cd40",
+   "original": "554889e5",
+   "replacement": "31c0c390",
+   "why": "SANDBOX: calisma zamaninda cagrilmadigi kanitlanan linkli sandbox fonksiyonu tamamen etkisiz -> govde no-op, hicbir zaman bir sey yapmaz.",
+   "evidence": "0xd92cd40 linkli fonksiyon (dosya yolu referansi mevcut); ud2 (SIGILL) erisilebilirlik probu: HIC CAGRILMADI -> runtime'da cagrilmadi; 4 baytlik prolog (55 48 89 e5) yerine 4 baytlik no-op (31 c0 90 90 = xor eax,eax; ret)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 227720576,
+   "offset_hex": "0xd92bd80",
+   "va": "0xd92cd80",
+   "original": "554889e5",
+   "replacement": "31c0c390",
+   "why": "SANDBOX: calisma zamaninda cagrilmadigi kanitlanan linkli sandbox fonksiyonu tamamen etkisiz -> govde no-op, hicbir zaman bir sey yapmaz.",
+   "evidence": "0xd92cd80 linkli fonksiyon (dosya yolu referansi mevcut); ud2 (SIGILL) erisilebilirlik probu: HIC CAGRILMADI -> runtime'da cagrilmadi; 4 baytlik prolog (55 48 89 e5) yerine 4 baytlik no-op (31 c0 90 90 = xor eax,eax; ret)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 227719824,
+   "offset_hex": "0xd92ba90",
+   "va": "0xd92ca90",
+   "original": "554889e5",
+   "replacement": "31c0c390",
+   "why": "SANDBOX: calisma zamaninda cagrilmadigi kanitlanan linkli sandbox fonksiyonu tamamen etkisiz -> govde no-op, hicbir zaman bir sey yapmaz.",
+   "evidence": "0xd92ca90 linkli fonksiyon (dosya yolu referansi mevcut); ud2 (SIGILL) erisilebilirlik probu: HIC CAGRILMADI -> runtime'da cagrilmadi; 4 baytlik prolog (55 48 89 e5) yerine 4 baytlik no-op (31 c0 90 90 = xor eax,eax; ret)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 227719888,
+   "offset_hex": "0xd92bad0",
+   "va": "0xd92cad0",
+   "original": "554889e5",
+   "replacement": "31c0c390",
+   "why": "SANDBOX: calisma zamaninda cagrilmadigi kanitlanan linkli sandbox fonksiyonu tamamen etkisiz -> govde no-op, hicbir zaman bir sey yapmaz.",
+   "evidence": "0xd92cad0 linkli fonksiyon (dosya yolu referansi mevcut); ud2 (SIGILL) erisilebilirlik probu: HIC CAGRILMADI -> runtime'da cagrilmadi; 4 baytlik prolog (55 48 89 e5) yerine 4 baytlik no-op (31 c0 90 90 = xor eax,eax; ret)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 227719760,
+   "offset_hex": "0xd92ba50",
+   "va": "0xd92ca50",
+   "original": "554889e5",
+   "replacement": "31c0c390",
+   "why": "SANDBOX: calisma zamaninda cagrilmadigi kanitlanan linkli sandbox fonksiyonu tamamen etkisiz -> govde no-op, hicbir zaman bir sey yapmaz.",
+   "evidence": "0xd92ca50 linkli fonksiyon (dosya yolu referansi mevcut); ud2 (SIGILL) erisilebilirlik probu: HIC CAGRILMADI -> runtime'da cagrilmadi; 4 baytlik prolog (55 48 89 e5) yerine 4 baytlik no-op (31 c0 90 90 = xor eax,eax; ret)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 97630976,
+   "offset_hex": "0x5d1bb00",
+   "va": "0x5d1cb00",
+   "original": "554889e5",
+   "replacement": "31c0c390",
+   "why": "SANDBOX: calisma zamaninda cagrilmadigi kanitlanan linkli sandbox fonksiyonu tamamen etkisiz -> govde no-op, hicbir zaman bir sey yapmaz.",
+   "evidence": "0x5d1cb00 linkli fonksiyon (dosya yolu referansi mevcut); ud2 (SIGILL) erisilebilirlik probu: HIC CAGRILMADI -> runtime'da cagrilmadi; 4 baytlik prolog (55 48 89 e5) yerine 4 baytlik no-op (31 c0 90 90 = xor eax,eax; ret)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 227723264,
+   "offset_hex": "0xd92c800",
+   "va": "0xd92d800",
+   "original": "554889e5",
+   "replacement": "31c0c390",
+   "why": "SANDBOX: calisma zamaninda cagrilmadigi kanitlanan linkli sandbox fonksiyonu tamamen etkisiz -> govde no-op, hicbir zaman bir sey yapmaz.",
+   "evidence": "0xd92d800 linkli fonksiyon (dosya yolu referansi mevcut); ud2 (SIGILL) erisilebilirlik probu: HIC CAGRILMADI -> runtime'da cagrilmadi; 4 baytlik prolog (55 48 89 e5) yerine 4 baytlik no-op (31 c0 90 90 = xor eax,eax; ret)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 227723680,
+   "offset_hex": "0xd92c9a0",
+   "va": "0xd92d9a0",
+   "original": "554889e5",
+   "replacement": "31c0c390",
+   "why": "SANDBOX: calisma zamaninda cagrilmadigi kanitlanan linkli sandbox fonksiyonu tamamen etkisiz -> govde no-op, hicbir zaman bir sey yapmaz.",
+   "evidence": "0xd92d9a0 linkli fonksiyon (dosya yolu referansi mevcut); ud2 (SIGILL) erisilebilirlik probu: HIC CAGRILMADI -> runtime'da cagrilmadi; 4 baytlik prolog (55 48 89 e5) yerine 4 baytlik no-op (31 c0 90 90 = xor eax,eax; ret)",
+   "confidence": "measured"
+  }
+ ]
+}

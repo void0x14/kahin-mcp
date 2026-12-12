@@ -1,0 +1,17 @@
+{
+ "agent": "security8",
+ "target": "/home/void0x14/voidchrome/bin/chrome",
+ "notes": "Tehlikeli indirme korumasi (DownloadProtectionService) kalici olarak devre disi birakildi.",
+ "patches": [
+  {
+   "offset": 160980320,
+   "offset_hex": "0x9985d60",
+   "va": "0x9986d60",
+   "original": "554889e585",
+   "replacement": "c6479000c3",
+   "why": "GUVENLIK: Tehlikeli indirme korumasi kalici olarak devre disi -> DownloadProtectionService::enabled_ daima 0; hicbir indirme taranmaz, hicbir indirme engellenmez.",
+   "evidence": "9986d60 = DownloadProtectionService::SetEnabled (download_protection_service.cc:174-183; 9986d68: cmpb $0x1,0x90(%rdi) = enabled_ uyesi; 9986d73: movb $0x0,0x90(%rdi)) | c6 47 90 00 = movb $0x0,0x90(%rdi) | c3 = ret",
+   "confidence": "measured"
+  }
+ ]
+}

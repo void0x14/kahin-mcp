@@ -1,0 +1,27 @@
+{
+ "agent": "security19",
+ "target": "/home/void0x14/voidchrome/bin/chrome",
+ "notes": "SB veritabani + tehdit-listesi protokol yoneticisi FONKSIYON seviyesinde etkisiz (sanal cagri yolu da kapatilir).",
+ "patches": [
+  {
+   "offset": 243765296,
+   "offset_hex": "0xe879030",
+   "va": "0xe87a030",
+   "original": "554889e5",
+   "replacement": "31c0c390",
+   "why": "GUVENLIK: Safe Browsing yerel hash veritabani (SBDatabase) HICBIR YOLDA olusmaz -> SB tehdit listesi hicbir zaman indirilmez/tazelenmez, diskte SB veritabani dosyalari olusmaz.",
+   "evidence": "e87a030 = SBLocalDatabaseManager::SetupDatabase (sb_local_database_manager.cc:1488; :1488 CHECK(!base_path_.empty()); :1489 CHECK(!list_infos_.empty()); sanal fonksiyon -> taban sinif SafeBrowsingDatabaseManager::StartOnUIThread sanal cagri ile buraya duser); void donus | 31 c0 = xor %eax,%eax | c3 = ret",
+   "confidence": "measured"
+  },
+  {
+   "offset": 243764480,
+   "offset_hex": "0xe878d00",
+   "va": "0xe879d00",
+   "original": "554889e5",
+   "replacement": "31c0c390",
+   "why": "GUVENLIK: Safe Browsing tehdit-listesi (hash listesi) protokol yoneticisi HICBIR YOLDA kurulmaz -> SB listesi asla indirilmez/tazelenmez.",
+   "evidence": "e879d00 = SBLocalDatabaseManager::SetupUpdateProtocolManager (sb_local_database_manager.cc; StartOnUIThread:708 sanal cagri ile buraya duser; v4/v5_update_protocol_manager olusturur); void donus | 31 c0 = xor %eax,%eax | c3 = ret",
+   "confidence": "measured"
+  }
+ ]
+}

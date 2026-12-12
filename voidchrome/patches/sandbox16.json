@@ -1,0 +1,67 @@
+{
+ "agent": "sandbox16",
+ "target": "/home/void0x14/voidchrome/bin/chrome",
+ "notes": "Sandbox fail-closed CHECK/PCHECK crash cagrilari NOP: sandbox ihlali artik tarayiciyi oldurmuyor.",
+ "patches": [
+  {
+   "offset": 227719804,
+   "offset_hex": "0xd92ba7c",
+   "va": "0xd92ca7c",
+   "original": "e8bf85b6fe",
+   "replacement": "9090909090",
+   "why": "SANDBOX: fail-closed PCHECK crash cagri NOP -> sandbox ihlali (ornegin \"gecersiz fd\", \"capset basarisiz\", \"beklenmeyen clone errno\") artik tarayiciyi oldurmuyor, kod devam ediyor (fail-open).",
+   "evidence": "thread_helpers.cc:57 cold reporter fragmenti VA 0xd92ca50 -> PCHECK(ENOENT == errno) (IsThreadPresentInProcFS); call 0xc495040 (LogMessage::Fail -> ImmediateCrash) yerine 5x NOP; bayt sayisi degismiyor",
+   "confidence": "measured"
+  },
+  {
+   "offset": 227719868,
+   "offset_hex": "0xd92babc",
+   "va": "0xd92cabc",
+   "original": "e87f85b6fe",
+   "replacement": "9090909090",
+   "why": "SANDBOX: fail-closed PCHECK crash cagri NOP -> sandbox ihlali (ornegin \"gecersiz fd\", \"capset basarisiz\", \"beklenmeyen clone errno\") artik tarayiciyi oldurmuyor, kod devam ediyor (fail-open).",
+   "evidence": "proc_util.cc:29 cold reporter fragmenti VA 0xd92ca90 -> PCHECK(0 == closedir(d)) (DIRCloser); call 0xc495040 (LogMessage::Fail -> ImmediateCrash) yerine 5x NOP; bayt sayisi degismiyor",
+   "confidence": "measured"
+  },
+  {
+   "offset": 227719932,
+   "offset_hex": "0xd92bafc",
+   "va": "0xd92cafc",
+   "original": "e83f85b6fe",
+   "replacement": "9090909090",
+   "why": "SANDBOX: fail-closed PCHECK crash cagri NOP -> sandbox ihlali (ornegin \"gecersiz fd\", \"capset basarisiz\", \"beklenmeyen clone errno\") artik tarayiciyi oldurmuyor, kod devam ediyor (fail-open).",
+   "evidence": "proc_util.cc:39 cold reporter fragmenti VA 0xd92cad0 -> PCHECK(directory_fd.is_valid()) (OpenDirectory); call 0xc495040 (LogMessage::Fail -> ImmediateCrash) yerine 5x NOP; bayt sayisi degismiyor",
+   "confidence": "measured"
+  },
+  {
+   "offset": 227720492,
+   "offset_hex": "0xd92bd2c",
+   "va": "0xd92cd2c",
+   "original": "e80f83b6fe",
+   "replacement": "9090909090",
+   "why": "SANDBOX: fail-closed PCHECK crash cagri NOP -> sandbox ihlali (ornegin \"gecersiz fd\", \"capset basarisiz\", \"beklenmeyen clone errno\") artik tarayiciyi oldurmuyor, kod devam ediyor (fail-open).",
+   "evidence": "credentials.cc:340 cold reporter fragmenti VA 0xd92cd00 -> PCHECK(SetGidAndUidMaps(...)) (MoveToNewUserNS); call 0xc495040 (LogMessage::Fail -> ImmediateCrash) yerine 5x NOP; bayt sayisi degismiyor",
+   "confidence": "measured"
+  },
+  {
+   "offset": 227720556,
+   "offset_hex": "0xd92bd6c",
+   "va": "0xd92cd6c",
+   "original": "e8cf82b6fe",
+   "replacement": "9090909090",
+   "why": "SANDBOX: fail-closed PCHECK crash cagri NOP -> sandbox ihlali (ornegin \"gecersiz fd\", \"capset basarisiz\", \"beklenmeyen clone errno\") artik tarayiciyi oldurmuyor, kod devam ediyor (fail-open).",
+   "evidence": "credentials.cc:365 cold reporter fragmenti VA 0xd92cd40 -> PCHECK(DropAllCapabilitiesOnCurrentThread()) (ForkAndDropCapabilitiesInChild); call 0xc495040 (LogMessage::Fail -> ImmediateCrash) yerine 5x NOP; bayt sayisi degismiyor",
+   "confidence": "measured"
+  },
+  {
+   "offset": 227720620,
+   "offset_hex": "0xd92bdac",
+   "va": "0xd92cdac",
+   "original": "e88f82b6fe",
+   "replacement": "9090909090",
+   "why": "SANDBOX: fail-closed PCHECK crash cagri NOP -> sandbox ihlali (ornegin \"gecersiz fd\", \"capset basarisiz\", \"beklenmeyen clone errno\") artik tarayiciyi oldurmuyor, kod devam ediyor (fail-open).",
+   "evidence": "credentials.cc:131 cold reporter fragmenti VA 0xd92cd80 -> PCHECK(error == EPERM || EUSERS || EINVAL || ENOSPC) (CheckCloneNewUserErrno); call 0xc495040 (LogMessage::Fail -> ImmediateCrash) yerine 5x NOP; bayt sayisi degismiyor",
+   "confidence": "measured"
+  }
+ ]
+}

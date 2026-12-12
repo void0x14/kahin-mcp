@@ -1,0 +1,27 @@
+{
+ "agent": "update6",
+ "target": "/home/void0x14/voidchrome/bin/chrome",
+ "notes": "Eklenti guncelleme ag trafigi tamamen kesildi: manifest (Omaha kontrol) istegi ve CRX indirmesi yapilmaz.",
+ "patches": [
+  {
+   "offset": 173030192,
+   "offset_hex": "0xa503b30",
+   "va": "0xa504b30",
+   "original": "554889e5",
+   "replacement": "c3909090",
+   "why": "GUNCELLEME: ExtensionDownloader::CreateManifestLoader bosaltilir -> Omaha (\"service/update2/crx\") guncelleme kontrolu istegi HIC GONDERILMEZ; eklenti manifesti cekilmez.",
+   "evidence": "a504b30 = ExtensionDownloader::CreateManifestLoader (extension_downloader.cc:489 VLOG(2) << \"Fetching \" << active_request->full_url() << \" for \" << id_list; traffic annotation \"extension_manifest_fetcher\"; resource_request->url = active_request->full_url()) | void donus | c3 = ret",
+   "confidence": "measured"
+  },
+  {
+   "offset": 173051184,
+   "offset_hex": "0xa508d30",
+   "va": "0xa509d30",
+   "original": "554889e5",
+   "replacement": "c3909090",
+   "why": "GUNCELLEME: ExtensionDownloader::StartExtensionLoader bosaltilir -> guncelleme icin CRX dosyasi (crx/blobs/...) INDIRILMEZ.",
+   "evidence": "a509d30 = ExtensionDownloader::StartExtensionLoader (extension_downloader.cc:1258 network::SimpleURLLoader::Create + :1275 DownloadToTempFile) | void donus | c3 = ret",
+   "confidence": "measured"
+  }
+ ]
+}

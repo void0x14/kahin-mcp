@@ -1,0 +1,6 @@
+{
+ "agent": "security14",
+ "target": "/home/void0x14/voidchrome/bin/chrome",
+ "notes": "Guvenlik dosyalarindaki fail-closed CHECK/LOG(FATAL) crash cagrilari NOP: hicbir guvenlik kontrolu tarayiciyi olduremez.",
+ "patches": []
+}

@@ -1,0 +1,17 @@
+{
+ "agent": "sandbox15",
+ "target": "/home/void0x14/voidchrome/bin/chrome",
+ "notes": "Surec tek-is-parcacigi kontrolu kaldirildi (is parcacigi kisiti yok).",
+ "patches": [
+  {
+   "offset": 97635872,
+   "offset_hex": "0x5d1ce20",
+   "va": "0x5d1de20",
+   "original": "554889e5",
+   "replacement": "b001c390",
+   "why": "SANDBOX: surec \"tek is parcacigi\" kontrolu kaldirilir -> is parcacigi kisiti hic uygulanmaz; \"InitializeSandbox() called with multiple threads\" cokme yolu da tetiklenemez.",
+   "evidence": "5d1de20 = ThreadHelpers::IsSingleThreadedImpl (thread_helpers.cc:37-49; :40 fstatat(proc_fd,\"self/task/\"); :44 CHECK_LE(3UL, st_nlink); :48 return st_nlink == 3); kullanicilar: 0x5d1de10 (IsMultiThreaded), 0xd92d910, 0x5d1e3a0; kaynak kullanimlari: sandbox_linux.cc:622 CHECK(IsSingleThreaded()), :363 has_threads = !IsSingleThreaded(), :326 allow_threads && !IsSingleThreaded(), credentials.cc:228 CHECK(IsSingleThreaded(proc_fd)); ud2 probu: CAGRILDI (canli yoldan cagriliyor) | bool donus | b0 01 = mov $1,%al | c3 = ret",
+   "confidence": "measured"
+  }
+ ]
+}

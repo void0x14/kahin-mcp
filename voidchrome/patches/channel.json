@@ -1,0 +1,57 @@
+{
+ "agent": "channel",
+ "target": "/home/void0x14/voidchrome/bin/chrome",
+ "notes": "Chrome 136+ uzak hata ayiklama kapisi: --remote-debugging-port yolu kDefault modunu acar (onay gerekmez). Bu yol GetInstance icinde 5 kapidan gecer; hepsi in-place bypass edilir.",
+ "patches": [
+  {
+   "offset": 121388066,
+   "offset_hex": "0x73c3c22",
+   "va": "0x73c4c22",
+   "original": "84c00f8400020000",
+   "replacement": "b001909090909090",
+   "why": "KONTROL KANALI: GetInstance basindaki \"devtools.remote_debugging.allowed\" policy pref kontrolu (kDisabledByPolicy) atlanir -> sunucu hicbir politika bagimliligi olmadan acilir.",
+   "evidence": "73c4c0a: lea \"devtools.remote_debugging.allowed\" | 73c4c1d: call GetBoolean | 73c4c22: test al,al | 73c4c24: je 73c4e2a (-> movb $1,(%rbx)=kDisabledByPolicy)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 121388257,
+   "offset_hex": "0x73c3ce1",
+   "va": "0x73c4ce1",
+   "original": "84c00f843b010000",
+   "replacement": "b001909090909090",
+   "why": "KONTROL KANALI: ParsePort sonucu dogrulanmaz -> \"--remote-debugging-port\" bayragi olmasa da port yolu secilir.",
+   "evidence": "73c4ca3: lea \"remote-debugging-port\" | 73c4cb5: call GetSwitchValueASCII | 73c4cdc: call ParsePort | 73c4ce1: test al,al | 73c4ce3: je 73c4e24 (port yolu atlanir)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 121388265,
+   "offset_hex": "0x73c3ce9",
+   "va": "0x73c4ce9",
+   "original": "448bbdd0feffff",
+   "replacement": "41bf0624000090",
+   "why": "KONTROL KANALI: Dinamik port yerine sabit port 9222 kullanilir (0x2406). Boylece kahin her zaman 127.0.0.1:9222 adresine baglanir.",
+   "evidence": "73c4ce9: mov -0x130(%rbp),%r15d | 73c4cf0: cmp $0xffff,%r15d | 73c4d17: test %r15d,%r15d (port==0 mu)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 121388314,
+   "offset_hex": "0x73c3d1a",
+   "va": "0x73c4d1a",
+   "original": "7519",
+   "replacement": "9090",
+   "why": "KONTROL KANALI: user-data-dir (output_dir) her zaman cozulur -> DevToolsActivePort dosyasi profile yazilir, kahin portu/guid dosyadan okur.",
+   "evidence": "73c4d1c: lea -0xb0(%rbp),%rsi | 73c4d23: mov $0x3e9,%edi (DIR_USER_DATA) | 73c4d28: call PathService::Get | 73c4d2f: je 73c5001 (CHECK)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 121388424,
+   "offset_hex": "0x73c3d88",
+   "va": "0x73c4d88",
+   "original": "4108dd",
+   "replacement": "4530ed",
+   "why": "KONTROL KANALI: IsRemoteDebuggingAllowed engeli (policy pref + \"varsayilan kullanici verisi dizini\" yasagi) tamamen kaldirilir -> ana kullanici profili ile de uzak hata ayiklama acilir.",
+   "evidence": "73c4d66: lea \"devtools.remote_debugging.allowed\" | 73c4d76: call GetBoolean | 73c4d7b: xor $1,%bl / or -0x34(%rbp),%bl (is_default_user_data_dir.value_or(true)) | 73c4d88: or %bl,%r13b | 73c4d8f: jne 73c4e66 (kDisabledByPolicy/kDisabledByDefaultUserDataDir)",
+   "confidence": "measured"
+  }
+ ]
+}

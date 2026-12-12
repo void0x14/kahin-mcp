@@ -1,0 +1,37 @@
+{
+ "agent": "sandbox6",
+ "target": "/home/void0x14/voidchrome/bin/chrome",
+ "notes": "Yetki (capability) ve uid/gid map degistirme kodlari kalici olarak etkisiz: capset/capget syscall'u ve id_map yazimi hic olmuyor.",
+ "patches": [
+  {
+   "offset": 97636048,
+   "offset_hex": "0x5d1ced0",
+   "va": "0x5d1ded0",
+   "original": "554889e5",
+   "replacement": "b001c390",
+   "why": "SANDBOX: Credentials::SetCapabilitiesOnCurrentThread daima basarili doner -> yetki (capability) degistirme kodu ve capset syscall'u HIC CALISMAZ.",
+   "evidence": "5d1ded0 = Credentials::SetCapabilitiesOnCurrentThread (credentials.cc:201-218; 5d1dede: movq $0x20080522 = LINUX_CAPABILITY_VERSION_3; 5d1df35: mov $0x7e,%edi (sys_capset); 5d1df3c: call syscall; 5d1df41: test %eax,%eax; sete %al) | bool donus | b0 01 = mov $1,%al | c3 = ret",
+   "confidence": "measured"
+  },
+  {
+   "offset": 227720320,
+   "offset_hex": "0xd92bc80",
+   "va": "0xd92cc80",
+   "original": "554889e5",
+   "replacement": "31c0c390",
+   "why": "SANDBOX: Credentials::HasAnyCapability daima false doner -> capget sorgusu ve yetki kontrol kodu HIC CALISMAZ (sistemde zaten yetki yok: CapEff=0).",
+   "evidence": "d92cc80 = Credentials::HasAnyCapability (credentials.cc:239 PCHECK(sys_capget(&hdr, data.data()) == 0)) | bool donus | 31 c0 = xor %eax,%eax | c3 = ret",
+   "confidence": "measured"
+  },
+  {
+   "offset": 227720960,
+   "offset_hex": "0xd92bf00",
+   "va": "0xd92cf00",
+   "original": "554889e5",
+   "replacement": "b001c390",
+   "why": "SANDBOX: Credentials::SetGidAndUidMaps daima basarili doner -> /proc/self/uid_map ve /proc/self/gid_map dosyalarina HIC YAZILMAZ (user-namespace kimlik haritasi kurulmaz).",
+   "evidence": "d92cf00 = Credentials::SetGidAndUidMaps (credentials.cc:163-177; d92cf1b: lea \"/proc/self/uid_map\" 0x1c59e2e; d92cf2e: lea \"/proc/self/gid_map\" 0x1c59e41) | bool donus | b0 01 = mov $1,%al | c3 = ret",
+   "confidence": "measured"
+  }
+ ]
+}

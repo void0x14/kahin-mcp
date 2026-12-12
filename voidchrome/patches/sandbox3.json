@@ -1,0 +1,27 @@
+{
+ "agent": "sandbox3",
+ "target": "/home/void0x14/voidchrome/bin/chrome",
+ "notes": "no_new_privs kalintisi: zygote/child sureclerine PR_SET_NO_NEW_PRIVS artik set edilmiyor.",
+ "patches": [
+  {
+   "offset": 79510430,
+   "offset_hex": "0x4bd3b9e",
+   "va": "0x4bd4b9e",
+   "original": "e8cdc8b80c",
+   "replacement": "31c0909090",
+   "why": "SANDBOX: prctl(PR_SET_NO_NEW_PRIVS, 1, ...) cagrisi tamamen atlanir (xor %eax,%eax + nop). no_new_privs bayragi hic set edilmez; eax=0 dondugu icin cagiricinin basari yolu degismez.",
+   "evidence": "bf 26 00 00 00 (mov $0x26,%edi=38) | be 01 00 00 00 (mov $1,%esi) | 31 d2 31 c9 45 31 c0 31 c0 | e8 .. .. .. .. (call prctl@plt) | 85 c0 (test %eax,%eax) | 74 .. (je basari)",
+   "confidence": "measured"
+  },
+  {
+   "offset": 86663392,
+   "offset_hex": "0x52a60e0",
+   "va": "0x52a70e0",
+   "original": "e88ba34b0c",
+   "replacement": "31c0909090",
+   "why": "SANDBOX: prctl(PR_SET_NO_NEW_PRIVS, 1, ...) cagrisi tamamen atlanir (xor %eax,%eax + nop). no_new_privs bayragi hic set edilmez; eax=0 dondugu icin cagiricinin basari yolu degismez.",
+   "evidence": "bf 26 00 00 00 (mov $0x26,%edi=38) | be 01 00 00 00 (mov $1,%esi) | 31 d2 31 c9 45 31 c0 31 c0 | e8 .. .. .. .. (call prctl@plt) | 85 c0 (test %eax,%eax) | 74 .. (je basari)",
+   "confidence": "measured"
+  }
+ ]
+}

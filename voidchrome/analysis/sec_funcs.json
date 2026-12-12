@@ -1,0 +1,34 @@
+{
+ "safe_browsing": [
+  109653584
+ ],
+ "extension_verify": [
+  110109040,
+  117138816,
+  171283264
+ ],
+ "cert_verifier": [
+  108795824
+ ],
+ "interstitial": [],
+ "automation_infobar": [
+  248452800,
+  248454976,
+  248457696,
+  248463872,
+  248464048,
+  248470272,
+  248472544,
+  248473840,
+  248473984,
+  248474832,
+  248476384,
+  248480320,
+  248481104
+ ],
+ "first_run": [],
+ "policy": [],
+ "download_protection": [],
+ "password_protection": [],
+ "domain_reliability": []
+}

@@ -19,8 +19,18 @@ from kahin._healer import get_tracker
 from kahin._mcp import mcp
 from kahin.tools._common import _RO, _healer_ref
 from kahin.the_twins.capabilities import capabilities_for
+from kahin.the_twins.external import External
 from kahin.the_twins.mirage import Mirage
 from kahin.the_twins.shadow import Obscura
+
+
+def _engine_kind(engine: Any) -> str:
+    """Canonical engine name for the live engine instance."""
+    if isinstance(engine, Obscura):
+        return "shadow"
+    if isinstance(engine, External):
+        return "external"
+    return "mirage"
 
 
 @mcp.tool(name="kahin_engine_health", annotations=_RO)
@@ -77,7 +87,7 @@ async def engine_health() -> str:
                 payload["last_engine_death"] = state._last_engine_death
             return _dump(payload)
         proc = engine._process  # BrowserEngine declares _process on the base class
-        engine_name = "shadow" if isinstance(engine, Obscura) else type(engine).__name__.lower()
+        engine_name = _engine_kind(engine)
         alive = bool(engine.is_alive())
         # Both current engines use asyncio.subprocess.Process. It exposes
         # ``returncode``/``pid`` but not ``subprocess.Popen.poll()``; health
@@ -114,7 +124,7 @@ async def engine_stats() -> str:
             })
         started = getattr(engine, "_started_monotonic", None)
         uptime_s = round(time.monotonic() - started, 3) if isinstance(started, float) else 0.0
-        engine_name = "shadow" if isinstance(engine, Obscura) else "mirage"
+        engine_name = _engine_kind(engine)
         alive = bool(engine.is_alive())
         health_state = "running" if alive else "dead"
         if isinstance(engine, Mirage) and alive:

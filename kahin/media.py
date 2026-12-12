@@ -70,28 +70,103 @@ _VISUAL_CONTEXT_JS = r"""
     const acRe = /password|cc-number|cc-csc|one-time-code/i;
     const secRe = /(?:sk-[A-Za-z0-9_-]{20,}|AIza[0-9A-Za-z_-]{35}|ghp_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}|Bearer\s+[A-Za-z0-9._-]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----)/;
 
-    const addRect = (x, y, w, h, clip) => {
+    const vw = Number(window.innerWidth) || 0;
+    const vh = Number(window.innerHeight) || 0;
+
+    const addRect = (x, y, w, h) => {
       if (rects.length >= 100) return;
-      let x0 = x, y0 = y, x1 = x + w, y1 = y + h;
-      if (clip) {
-        x0 = Math.max(x0, clip.x);
-        y0 = Math.max(y0, clip.y);
-        x1 = Math.min(x1, clip.x + clip.w);
-        y1 = Math.min(y1, clip.y + clip.h);
-      }
-      if (!fullPage) {
-        x0 = Math.max(x0, 0);
-        y0 = Math.max(y0, 0);
-        x1 = Math.min(x1, window.innerWidth);
-        y1 = Math.min(y1, window.innerHeight);
-      }
-      if (x1 - x0 < 4 || y1 - y0 < 4) return;
-      rects.push({ x: x0 + sx, y: y0 + sy, w: x1 - x0, h: y1 - y0 });
+      if (w < 4 || h < 4) return;
+      rects.push({ x: x + sx, y: y + sy, w, h });
     };
 
     const isVisible = (el, win) => {
       const st = win.getComputedStyle(el);
-      return Boolean(st && st.display !== "none" && st.visibility !== "hidden" && parseFloat(st.opacity) !== 0);
+      return Boolean(
+        st &&
+        st.display !== "none" &&
+        st.visibility !== "hidden" &&
+        st.visibility !== "collapse" &&
+        parseFloat(st.opacity) > 0
+      );
+    };
+
+    const clipVisibleRect = (el, r, doc, win, ox, oy, baseClip) => {
+      if (!r || r.width < 4 || r.height < 4) return null;
+      const st = win.getComputedStyle(el);
+      if (
+        !st ||
+        st.display === "none" ||
+        st.visibility === "hidden" ||
+        st.visibility === "collapse" ||
+        !(parseFloat(st.opacity) > 0) ||
+        st.clip === "rect(0px, 0px, 0px, 0px)"
+      ) {
+        return null;
+      }
+      let x0 = ox + r.left;
+      let y0 = oy + r.top;
+      let x1 = ox + r.right;
+      let y1 = oy + r.bottom;
+      if (baseClip) {
+        x0 = Math.max(x0, baseClip.x);
+        y0 = Math.max(y0, baseClip.y);
+        x1 = Math.min(x1, baseClip.x + baseClip.w);
+        y1 = Math.min(y1, baseClip.y + baseClip.h);
+      }
+      if (!fullPage) {
+        if (!(x1 > 0 && x0 < vw && y1 > 0 && y0 < vh)) return null;
+        x0 = Math.max(x0, 0);
+        y0 = Math.max(y0, 0);
+        x1 = Math.min(x1, vw);
+        y1 = Math.min(y1, vh);
+      }
+      if (x1 - x0 < 4 || y1 - y0 < 4) return null;
+
+      let stopClip = st.position === "fixed";
+      let needPos = st.position === "absolute";
+      let cur = el.parentElement;
+      while (cur) {
+        const cst = win.getComputedStyle(cur);
+        if (
+          !cst ||
+          cst.display === "none" ||
+          !(parseFloat(cst.opacity) > 0) ||
+          cst.clip === "rect(0px, 0px, 0px, 0px)"
+        ) {
+          return null;
+        }
+        const isRoot = cur === doc.documentElement || cur === doc.body;
+        if (!stopClip && !isRoot) {
+          const isPositioned = cst.position !== "static" || (cst.transform && cst.transform !== "none");
+          if (!needPos || isPositioned) {
+            if (isPositioned) needPos = false;
+            const oxv = cst.overflowX || cst.overflow || "";
+            const oyv = cst.overflowY || cst.overflow || "";
+            const clipX = oxv === "hidden" || oxv === "clip";
+            const clipY = oyv === "hidden" || oyv === "clip";
+            if (clipX || clipY) {
+              const ar = cur.getBoundingClientRect();
+              if (!ar || (clipX && ar.width <= 0) || (clipY && ar.height <= 0)) return null;
+              if (clipX) {
+                x0 = Math.max(x0, ox + ar.left);
+                x1 = Math.min(x1, ox + ar.right);
+              }
+              if (clipY) {
+                y0 = Math.max(y0, oy + ar.top);
+                y1 = Math.min(y1, oy + ar.bottom);
+              }
+              if (x1 - x0 < 4 || y1 - y0 < 4) return null;
+            }
+          }
+        }
+        if (cst.position === "fixed") {
+          stopClip = true;
+        } else if (cst.position === "absolute") {
+          needPos = true;
+        }
+        cur = cur.parentElement;
+      }
+      return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
     };
 
     const walkDoc = (doc, ox, oy, clip, depth) => {
@@ -101,9 +176,8 @@ _VISUAL_CONTEXT_JS = r"""
       const inputs = doc.querySelectorAll("input, textarea, [data-kahin-redact], [data-sensitive]");
       for (const el of inputs) {
         if (rects.length >= 100) break;
-        if (!isVisible(el, win)) continue;
-        const r = el.getBoundingClientRect();
-        if (!r || r.width < 4 || r.height < 4) continue;
+        const vr = clipVisibleRect(el, el.getBoundingClientRect(), doc, win, ox, oy, clip);
+        if (!vr) continue;
         let hit = el.hasAttribute("data-kahin-redact") || el.hasAttribute("data-sensitive");
         if (!hit) {
           const tag = (el.tagName || "").toLowerCase();
@@ -125,7 +199,7 @@ _VISUAL_CONTEXT_JS = r"""
         }
         if (hit && !seen.has(el)) {
           seen.add(el);
-          addRect(ox + r.left, oy + r.top, r.width, r.height, clip);
+          addRect(vr.x, vr.y, vr.w, vr.h);
         }
       }
 
@@ -161,7 +235,10 @@ _VISUAL_CONTEXT_JS = r"""
             }
           }
           if (rect) {
-            addRect(ox + rect.left, oy + rect.top, rect.width, rect.height, clip);
+            const vr = clipVisibleRect(parent, rect, doc, win, ox, oy, clip);
+            if (vr) {
+              addRect(vr.x, vr.y, vr.w, vr.h);
+            }
           }
         }
       }
@@ -169,9 +246,9 @@ _VISUAL_CONTEXT_JS = r"""
       const frames = doc.querySelectorAll("iframe, frame");
       for (const fr of frames) {
         if (rects.length >= 100) break;
-        if (!isVisible(fr, win)) continue;
         const ir = fr.getBoundingClientRect();
-        if (!ir || ir.width < 8 || ir.height < 8) continue;
+        const fvis = clipVisibleRect(fr, ir, doc, win, ox, oy, clip);
+        if (!fvis) continue;
         const fst = win.getComputedStyle(fr);
         const bl = parseFloat(fst.borderLeftWidth || "0") || 0;
         const bt = parseFloat(fst.borderTopWidth || "0") || 0;
@@ -182,14 +259,13 @@ _VISUAL_CONTEXT_JS = r"""
         const fw = Math.max(0, ir.width - bl - br);
         const fh = Math.max(0, ir.height - bt - bb);
         if (fw < 4 || fh < 4) continue;
-        const fclip = clip
-          ? {
-              x: Math.max(fx, clip.x),
-              y: Math.max(fy, clip.y),
-              w: Math.max(0, Math.min(fx + fw, clip.x + clip.w) - Math.max(fx, clip.x)),
-              h: Math.max(0, Math.min(fy + fh, clip.y + clip.h) - Math.max(fy, clip.y)),
-            }
-          : { x: fx, y: fy, w: fw, h: fh };
+        const fclip = {
+          x: Math.max(fx, fvis.x),
+          y: Math.max(fy, fvis.y),
+          w: Math.max(0, Math.min(fx + fw, fvis.x + fvis.w) - Math.max(fx, fvis.x)),
+          h: Math.max(0, Math.min(fy + fh, fvis.y + fvis.h) - Math.max(fy, fvis.y)),
+        };
+        if (fclip.w < 4 || fclip.h < 4) continue;
         let sameOriginOk = false;
         try {
           const cd = fr.contentDocument;
@@ -1124,6 +1200,15 @@ async def analyze_with_vision_model(
     return {"ok": False, "bridge": "none", "error": "modlens bulunamadı ve KAHIN_VISION_API_URL ayarlı değil"}
 
 
+def _resize_png_to_viewport(png_bytes: bytes, target_w: int, target_h: int) -> bytes:
+    """HiDPI ekran görüntüsünü CSS viewport piksel boyutuna (LANCZOS) ölçekler."""
+    with Image.open(io.BytesIO(png_bytes)) as img:
+        resized = img.resize((target_w, target_h), Image.Resampling.LANCZOS)
+        buf = io.BytesIO()
+        resized.save(buf, format="PNG")
+        return buf.getvalue()
+
+
 async def capture_and_deliver(
     engine: Any,
     *,
@@ -1167,11 +1252,23 @@ async def capture_and_deliver(
                 "error": "redaction context unavailable",
             },
         }
-    png_bytes, width, height = ensure_png(raw_bytes)
+    png_bytes, raw_w, raw_h = ensure_png(raw_bytes)
     redacted_regions = 0
     if redact and ctx.get("sensitiveRects"):
-        sx, sy = effective_scale(width, height, ctx, full_page=full_page)
+        sx, sy = effective_scale(raw_w, raw_h, ctx, full_page=full_page)
         png_bytes, redacted_regions = redact_png(png_bytes, ctx["sensitiveRects"], scale_x=sx, scale_y=sy)
+    inner_w = int(ctx.get("innerWidth") or 0)
+    inner_h = int(ctx.get("innerHeight") or 0)
+    dpr = float(ctx.get("dpr") or 1.0)
+    final_w, final_h = raw_w, raw_h
+    if not full_page and inner_w > 0 and inner_h > 0 and (raw_w != inner_w or raw_h != inner_h):
+        png_bytes = _resize_png_to_viewport(png_bytes, inner_w, inner_h)
+        final_w, final_h = inner_w, inner_h
+    coord_space = (
+        "css_viewport"
+        if (not full_page and inner_w > 0 and inner_h > 0) or abs(dpr - 1.0) <= 1e-3
+        else "physical_pixels"
+    )
     effective_kind = kind or ("tam-sayfa" if full_page else None)
     filename = build_png_filename(
         url=str(ctx.get("url") or ""),
@@ -1188,18 +1285,25 @@ async def capture_and_deliver(
             local_path=delivery.get("path"),
             prompt=topic,
         )
-    return {
+    out: dict[str, Any] = {
+        "width": final_w,
+        "height": final_h,
+        "viewport": {"width": inner_w, "height": inner_h, "dpr": dpr},
+        "coordinateSpace": coord_space,
+    }
+    if raw_w != final_w or raw_h != final_h:
+        out["physicalSize"] = {"width": raw_w, "height": raw_h}
+    out.update({
         "path": delivery.get("path"),
         "filename": filename,
         "topic": topic or (str(ctx.get("title") or "").strip() or None),
         "format": "png",
         "mimeType": "image/png",
         "bytes": len(png_bytes),
-        "width": width,
-        "height": height,
         "fullPage": full_page,
         "redacted": redacted_regions > 0,
         "redactedRegions": redacted_regions,
         "delivery": delivery,
         "vision": vision_info,
-    }
+    })
+    return out

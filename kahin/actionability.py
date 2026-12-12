@@ -3,13 +3,16 @@
 Checks, in order, on every tick (all inside one page evaluate):
 
 1. attached  — the element exists in the document
-2. visible   — has a bounding box and is not display:none / visibility:hidden
+2. visible   — passes ``isTrulyVisible(el)`` (non-zero box, display/visibility,
+               opacity > 0, no aria-hidden/inert ancestor, not clipped by
+               ancestor overflow:hidden|clip)
 3. enabled   — not ``disabled`` and not ``aria-disabled="true"``
-4. in-view   — scrolled into view (center)
-5. hit-test  — the point under the element center is the element itself
-              (elementFromPoint), i.e. not obscured by another layer
+4. in-view   — scrolled into view (center) and within viewport bounds
+5. hit-test  — the point under the element center resolves to the element
+               itself or a descendant (including shadow DOM), not null and not
+               obscured by another layer
 6. stable    — the element rect did not change across ``stability``
-              consecutive polls (animation/animation-freeze guard)
+               consecutive polls (animation/animation-freeze guard)
 
 Only the first element lookup goes through the locator engine; everything
 else is a single page-evaluate probe, so a fast page can never block the
@@ -27,7 +30,7 @@ import asyncio
 from collections.abc import Awaitable, Callable
 from typing import Any
 
-from kahin.locators import selector_js
+from kahin.locators import VISIBLE_CHECK_JS, selector_js
 
 _DEFAULT_TIMEOUT = 10.0
 _DEFAULT_INTERVAL = 0.1
@@ -39,25 +42,48 @@ _TRANSIENT_CODES = frozenset({"element_not_found", "probe_error", "timeout"})
 # ${ELEMENT_JS} is replaced with the locator-derived expression. The probe
 # returns a plain dict: {ok:true, x, y, width, height} or
 # {code, reason?} on failure.
-ACTIONABILITY_CHECK_JS = r"""
+ACTIONABILITY_CHECK_JS = (
+    r"""
 (() => {
+  __VISIBLE_CHECK_JS__
   const el = ${ELEMENT_JS};
-  if (!el || !(el instanceof Element)) return {code: "element_not_found"};
-  const r = el.getBoundingClientRect();
-  const style = window.getComputedStyle(el);
-  if (r.width <= 0 || r.height <= 0 || style.display === "none" || style.visibility === "hidden")
+  if (!el || el.nodeType !== 1 || typeof el.getBoundingClientRect !== "function") return {code: "element_not_found"};
+  if (!__kahinIsTrulyVisible(el))
     return {code: "element_not_actionable", reason: "not_visible"};
   if (el.disabled === true || (el.matches && el.matches(":disabled")) || el.getAttribute("aria-disabled") === "true")
     return {code: "element_not_actionable", reason: "disabled"};
-  el.scrollIntoView({block: "center", inline: "center"});
+  el.scrollIntoView({block: "center", inline: "center", behavior: "instant"});
   const r2 = el.getBoundingClientRect();
+  if (r2.width <= 0 || r2.height <= 0)
+    return {code: "element_not_actionable", reason: "not_visible"};
   const x = r2.left + r2.width / 2, y = r2.top + r2.height / 2;
-  const hit = document.elementFromPoint(x, y);
-  if (hit && hit !== el && !el.contains(hit))
+  const vw = window.innerWidth || document.documentElement.clientWidth || 0;
+  const vh = window.innerHeight || document.documentElement.clientHeight || 0;
+  if (x < 0 || y < 0 || x >= vw || y >= vh || r2.right <= 0 || r2.bottom <= 0 || r2.left >= vw || r2.top >= vh)
+    return {code: "element_not_actionable", reason: "not_in_viewport"};
+  const root = el.getRootNode ? el.getRootNode() : document;
+  const hit = (root && typeof root.elementFromPoint === "function" ? root.elementFromPoint(x, y) : null)
+    || document.elementFromPoint(x, y);
+  if (!hit)
+    return {code: "element_not_actionable", reason: "not_in_viewport"};
+  let cur = hit;
+  let contained = false;
+  while (cur) {
+    if (cur === el) { contained = true; break; }
+    const nextParent = cur.parentNode || cur.host || null;
+    if (nextParent) {
+      cur = nextParent;
+    } else {
+      const rn = cur.getRootNode ? cur.getRootNode() : null;
+      cur = (rn && rn !== cur && rn.host) ? rn.host : null;
+    }
+  }
+  if (!contained)
     return {code: "element_not_actionable", reason: "obscured", hit: String(hit.tagName || "").toLowerCase()};
   return {ok: true, x, y, width: r2.width, height: r2.height};
 })()
-"""
+""".replace("__VISIBLE_CHECK_JS__", VISIBLE_CHECK_JS)
+)
 
 
 def _build_probe_js(selector: str) -> str:

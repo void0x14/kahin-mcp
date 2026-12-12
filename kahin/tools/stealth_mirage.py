@@ -31,6 +31,7 @@ from kahin.stealth import (
     unpin_identity,
 )
 from kahin.locators import selector_js
+from kahin.page_state import current_network_index
 from kahin.residual_self.fate import resolve_dynamic_flow
 from kahin.tools._common import _DW, _RO, _RW, _get_fate, _healer_ref, _mirage_engine
 from kahin.tools.pilot_mirage import (
@@ -39,6 +40,7 @@ from kahin.tools.pilot_mirage import (
     _MAX_SELECTOR_LENGTH,
     _MAX_WAIT_TIMEOUT,
     _action_ready,
+    _attach_page_state,
     _bounded_float,
     _bounded_int,
     _capture_page_session,
@@ -53,6 +55,7 @@ from kahin.tools.pilot_mirage import (
     _json_error,
     _prepare_click_ready,
     _safe_mirage_eval_result,
+    _session_url,
     _strict_float,
     _text_arg,
     _validate_frame_id,
@@ -240,6 +243,8 @@ async def mirage_click_humanized(
         if capture_error:
             return capture_error
         assert session_id is not None
+        before_net_len = current_network_index()
+        before_url = _session_url(session_id)
         ready = await _prepare_click_ready(
             "kahin_mirage_click_humanized", selector_value, "click_humanized",
             timeout=timeout_value, frame_id=frame_id, session_id=session_id,
@@ -309,6 +314,14 @@ async def mirage_click_humanized(
         if return_snapshot:
             from kahin.tools.agent_mirage import _snapshot_for_session  # noqa: PLC0415
             payload["snapshot"] = orjson.loads(await _snapshot_for_session(session_id, max_tokens=1500, frame_id=frame_id))
+        await _attach_page_state(
+            payload,
+            session_id=session_id,
+            frame_id=frame_id,
+            before_net_len=before_net_len,
+            before_url=before_url,
+            settle_ms=2500,
+        )
         return orjson.dumps(payload, option=orjson.OPT_INDENT_2).decode()
 
 
@@ -495,6 +508,8 @@ async def mirage_key_text(
         if capture_error:
             return capture_error
         assert session_id is not None
+        before_net_len = current_network_index()
+        before_url = _session_url(session_id)
         cadence = typing_cadence(len(normalized), base_ms=base, jitter_ms=jitter, seed=seed)
         outcome, type_err = await _dispatch_text_keys(
             tool,
@@ -510,7 +525,7 @@ async def mirage_key_text(
             return type_err
         assert outcome is not None
         is_pw = bool(outcome.get("isPassword"))
-        return orjson.dumps({
+        payload: dict[str, object] = {
             "typed": "[redacted]" if is_pw else normalized,
             "cleared": outcome["cleared"],
             "value": outcome["value"],
@@ -518,7 +533,16 @@ async def mirage_key_text(
             "flowMode": outcome["flowMode"],
             "frameworks": outcome["frameworks"],
             "cadence": cadence,
-        }, option=orjson.OPT_INDENT_2).decode()
+        }
+        await _attach_page_state(
+            payload,
+            session_id=session_id,
+            frame_id=frame_id,
+            before_net_len=before_net_len,
+            before_url=before_url,
+            settle_ms=150,
+        )
+        return orjson.dumps(payload, option=orjson.OPT_INDENT_2).decode()
 
 
 @mcp.tool(name="kahin_identity_pin", annotations=_RW)

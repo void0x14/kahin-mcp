@@ -41,6 +41,20 @@ _CAPABILITIES: dict[str, dict[str, Any]] = {
         "screencast": True,
         "auto_promote_to": None,
     },
+    "external": {
+        "engine": "external",
+        "backend": "external-cdp",
+        "transport": "cdp-websocket",
+        # A real Chrome over CDP: every visual capability works natively, and
+        # nothing is promoted to Camoufox (no fingerprint, no second browser).
+        "visual": True,
+        "screenshot": True,
+        "mobile_audit": True,
+        "dom_stream": True,
+        "accessibility": True,
+        "screencast": True,
+        "auto_promote_to": None,
+    },
 }
 
 

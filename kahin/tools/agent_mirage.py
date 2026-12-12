@@ -28,6 +28,7 @@ from kahin._mcp import mcp
 from kahin.harness import get_harness
 from kahin.agent_snapshot import format_snapshot
 from kahin.dom_stream import DOM_STREAM_GLOBAL
+from kahin.page_state import current_network_index
 from kahin.tools._common import (
     _DW,
     _RO,
@@ -48,10 +49,12 @@ from kahin.tools.dom_stream_mirage import (
 from kahin.tools.pilot_mirage import (
     _MAX_SELECTOR_LENGTH,
     _MAX_WAIT_TIMEOUT,
+    _attach_page_state,
     _bounded_float,
     _bounded_int,
     _capture_page_session,
     _json_error,
+    _session_url,
     _text_arg,
 )
 
@@ -335,6 +338,16 @@ async def mirage_fill_form(
     async with _healer_ref.safe(
         "kahin_mirage_fill_form", count=len(fields), timeout=timeout_value, frame_id=frame_id, clear=clear,
     ):
+        before_net_len = current_network_index()
+        session_id: str | None = None
+        before_url: str | None = None
+        try:
+            from kahin.tools._common import _mirage_engine  # noqa: PLC0415
+
+            session_id = _mirage_engine().current_session_id()
+            before_url = _session_url(session_id)
+        except Exception:  # noqa: BLE001
+            pass
         results: list[dict[str, Any]] = []
         for field in fields:
             if not isinstance(field, dict):
@@ -383,7 +396,23 @@ async def mirage_fill_form(
                     str(outcome.get("code") or "tool_error"),
                     filled=len(results) - 1,
                 )
-        return orjson.dumps({"filled": len(results), "results": results}, option=orjson.OPT_INDENT_2).decode()
+        payload: dict[str, Any] = {"filled": len(results), "results": results}
+        if session_id is None:
+            try:
+                from kahin.tools._common import _mirage_engine  # noqa: PLC0415
+
+                session_id = _mirage_engine().current_session_id()
+            except Exception:  # noqa: BLE001
+                pass
+        await _attach_page_state(
+            payload,
+            session_id=session_id,
+            frame_id=frame_id,
+            before_net_len=before_net_len,
+            before_url=before_url,
+            settle_ms=200,
+        )
+        return orjson.dumps(payload, option=orjson.OPT_INDENT_2).decode()
 
 
 def _validate_snapshot_args(

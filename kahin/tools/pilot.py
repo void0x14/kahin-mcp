@@ -32,6 +32,7 @@ from kahin import _state as state
 from kahin import media as _media
 from kahin._mcp import mcp
 from kahin.oracle import _on_cdp_event, _on_console_event, _on_engine_death, _on_network_event
+from kahin.page_state import collect_page_state, current_network_index, extract_visible_text_js
 from kahin.the_twins.capabilities import capabilities_for
 from kahin.the_twins.mirage import (
     STATE_MODE_AGIRBAS,
@@ -41,6 +42,7 @@ from kahin.the_twins.mirage import (
     _canonical_state_mode,
     _profile_directory,
 )
+from kahin.the_twins.external import External
 from kahin.the_twins.shadow import Obscura
 from kahin.tools._common import (
     _DW,
@@ -403,6 +405,19 @@ def _addons_config_conflict(
     }
 
 
+def _engine_kind(engine: Any) -> str:
+    """Canonical engine name for the live engine instance.
+
+    ``external`` attaches to a browser Kahin does not own, so it must never
+    be confused with ``shadow`` (a Kahin-spawned CDP child).
+    """
+    if isinstance(engine, Obscura):
+        return "shadow"
+    if isinstance(engine, External):
+        return "external"
+    return "mirage"
+
+
 def _identity_start_summary(engine: Any) -> dict[str, Any] | None:
     """Expose bounded identity metadata without returning fingerprint data.
 
@@ -443,12 +458,16 @@ def _engine_state_mode(engine: Any) -> str | None:
         return mode
     if isinstance(engine, Mirage):
         return STATE_MODE_AGIRBAS if bool(getattr(engine, "_persistent_profile", False)) else STATE_MODE_KES
+    if isinstance(engine, External):
+        # The attached browser's profile is the user's own and is never
+        # deleted, so it always behaves like the persistent mode.
+        return STATE_MODE_AGIRBAS
     return None
 
 
 @mcp.tool(name="kahin_browser_start", annotations=_RW)
 async def browser_start(
-    engine: str = "mirage",
+    engine: str = "external",
     headless: bool = True,
     port: int = 0,
     identity: str | dict[str, Any] | None = None,
@@ -506,18 +525,30 @@ async def browser_start(
     gerektirir. ASCII yazımlar ``agirbas``/``kes`` de kabul edilir. ``mode``
     verilirse eski ``persistent_profile`` bayrağına üstün gelir.
 
-    Camoufox/Mirage is the default because it is the complete visual browser
-    surface: screenshots, mobile viewport, input, accessibility and
-    screencast all work in the same Kahin process. Shadow/Obscura remains an
-    explicit fast CDP opt-in; a visual tool promotes it to Mirage in-process.
+    External is the default and is browser-agnostic: it attaches to the CDP
+    endpoint of an already-running browser (the Void0x14-patched Chrome
+    publishes one on 127.0.0.1:9222 with no flags at all) instead of
+    launching a browser of its own. It generates no fingerprint, creates no
+    profile, and ``kahin_browser_stop`` leaves that browser running — only the
+    CDP session is dropped. Because the profile belongs to the user, the
+    external engine only accepts mode='ağırbaş'; 'keş' is rejected rather
+    than promising to delete data Kahin did not create. Set ``port`` to point
+    at a different CDP endpoint.
+
+    Mirage/Camoufox is the explicit opt-in when a self-launched, isolated
+    browser is wanted: it is the complete visual browser surface with
+    fingerprint identity, humanized input, proxy/geo alignment and
+    per-launch rotation. Shadow/Obscura remains an explicit fast CDP opt-in;
+    a visual tool promotes it to Mirage in-process.
     Repeating a start for the active engine is idempotent; use
     ``kahin_mirage_tab_new`` for another task/page instead of booting another
     browser. ``identity`` pins a Camoufox fingerprint at launch: either a
     saved identity name (``kahin_identity_save``/``kahin_identity_new``) or
-    an inline config dict. Identity applies to Mirage only, never Shadow.
-    ``proxy`` routes the browser through a proxy URL (http/https/socks4/
-    socks5) via the Juggler ``Browser.setBrowserProxy`` filter; it applies to
-    Mirage only, never Shadow, and credentials are never echoed back. Reusing
+    an inline config dict. Identity applies to Mirage only, never Shadow or
+    External. ``proxy`` routes the browser through a proxy URL (http/https/
+    socks4/socks5) via the Juggler ``Browser.setBrowserProxy`` filter; it
+    applies to Mirage only, never Shadow or External, and credentials are
+    never echoed back. Reusing
     a healthy engine that
     runs a different identity/proxy/mode is a conflict
     (``engine_config_conflict``), never a silent ignore — stop the engine
@@ -769,10 +800,10 @@ async def browser_start(
             identity_config = payload["config"]
             identity_name = identity
 
-    if engine not in ("shadow", "mirage", "camoufox"):
+    if engine not in ("shadow", "mirage", "camoufox", "external"):
         return _json_error(
             "kahin_browser_start",
-            f"Unknown engine: {engine}. Use 'shadow', 'mirage' or 'camoufox'.",
+            f"Unknown engine: {engine}. Use 'shadow', 'mirage', 'camoufox' or 'external'.",
             "unknown_engine",
             field="engine",
         )
@@ -815,6 +846,17 @@ async def browser_start(
             option=orjson.OPT_INDENT_2,
         ).decode()
     if canonical_mode == STATE_MODE_KES:
+        if engine == "external":
+            # The external browser's profile belongs to the user; Kahin did
+            # not create it and must never promise to delete it.
+            return _json_error(
+                "kahin_browser_start",
+                "mode='keş' requires a Kahin-created temporary profile; the external engine attaches to a browser Kahin does not own.",
+                "mode_argument_conflict",
+                field="mode",
+                conflicting_arguments=["mode", "engine"],
+                hint="Use mode='ağırbaş' with engine='external'; the browser's own data is never deleted.",
+            )
         if not ephemeral_ack:
             return orjson.dumps(
                 {
@@ -839,7 +881,7 @@ async def browser_start(
                 "invalid_argument",
                 field="profile_dir",
             )
-    if canonical_mode == STATE_MODE_AGIRBAS:
+    if canonical_mode == STATE_MODE_AGIRBAS and engine != "external":
         try:
             requested_profile, requested_persistent = _profile_directory(True, profile_dir)
         except ValueError as exc:
@@ -855,8 +897,8 @@ async def browser_start(
             current = state._current_engine
             if current is not None:
                 if await _engine_is_healthy(current):
-                    current_kind = "shadow" if isinstance(current, Obscura) else "mirage"
-                    requested_kind = "shadow" if engine == "shadow" else "mirage"
+                    current_kind = _engine_kind(current)
+                    requested_kind = "shadow" if engine == "shadow" else ("external" if engine == "external" else "mirage")
                     if current_kind == requested_kind:
                         active_passkey_mode = bool(getattr(current, "_passkey_mode", False))
                         if passkey_mode and not active_passkey_mode:
@@ -985,7 +1027,7 @@ async def browser_start(
             # one-time setup UI) and blocks on failure; the implicit agirbas
             # ensure is best-effort so an offline first run cannot stop boot.
             bitwarden_state: dict[str, Any] | None = None
-            if engine != "shadow" and canonical_mode == STATE_MODE_AGIRBAS:
+            if engine not in ("shadow", "external") and canonical_mode == STATE_MODE_AGIRBAS:
                 try:
                     from kahin.bitwarden import (
                         bitwarden_profile_status,
@@ -1034,6 +1076,12 @@ async def browser_start(
             if engine == "shadow":
                 candidate: Any = Obscura()
                 actual_port = port
+            elif engine == "external":
+                # Attaches to a browser Kahin does not own: no child process,
+                # no profile, no fingerprint. The CDP port is discovered from
+                # the running browser, not bound by Kahin.
+                candidate = External()
+                actual_port = port
             else:
                 candidate = Mirage(engine_name=engine)
                 actual_port = 0  # Juggler pipe: no remote-debugging port
@@ -1041,6 +1089,8 @@ async def browser_start(
             try:
                 if engine == "shadow":
                     start_kwargs: dict[str, Any] = {}
+                elif engine == "external":
+                    start_kwargs = {}
                 else:
                     start_kwargs = {
                         "identity": identity_config,
@@ -1057,7 +1107,7 @@ async def browser_start(
                     candidate.start(headless=headless, port=actual_port, **start_kwargs),
                     timeout=_ENGINE_START_TIMEOUT,
                 )
-                if engine == "shadow":
+                if engine in ("shadow", "external"):
                     actual_port = candidate.port or actual_port
                     candidate._state_mode = canonical_mode
             except asyncio.TimeoutError:
@@ -1403,6 +1453,8 @@ async def navigate(
                 await asyncio.sleep(0.05)
         navigation_started_at = time.time()
         event_start_seq = state._event_seq
+        before_net_len = current_network_index()
+        before_url = previous_url
         target_recovered = False
         navigation_result = await _safe_cdp("Page", "navigate", params)
         try:
@@ -1434,6 +1486,8 @@ async def navigate(
                 await asyncio.sleep(0.05)
                 navigation_started_at = time.time()
                 event_start_seq = state._event_seq
+                before_net_len = current_network_index()
+                before_url = previous_url
                 navigation_result = await _safe_cdp("Page", "navigate", params)
                 try:
                     parsed_result = orjson.loads(navigation_result)
@@ -1485,6 +1539,18 @@ async def navigate(
         parsed_result["timeout"] = timeout_value
         if target_recovered:
             parsed_result["target_recovered"] = True
+        if isinstance(engine, Mirage):
+            try:
+                parsed_result["pageState"] = await collect_page_state(
+                    engine,
+                    session_id,
+                    frame_id=frame_id,
+                    before_net_len=before_net_len,
+                    before_url=before_url,
+                    settle_ms=200,
+                )
+            except Exception:  # noqa: BLE001 - pageState must never break navigate
+                pass
         return orjson.dumps(parsed_result, option=orjson.OPT_INDENT_2).decode()
 
 
@@ -1572,19 +1638,14 @@ async def extract(selector: str | None = None, attribute: str | None = None) -> 
                     "})()"
                 )
             elif selector_value:
-                expr = (
-                    "(() => {"
-                    f"const el = {selector_js(selector_value)};"
-                    f"return String(el?.textContent ?? '').trim().slice(0, {_MAX_EXTRACT_LENGTH});"
-                    "})()"
-                )
+                expr = extract_visible_text_js(selector_js(selector_value), _MAX_EXTRACT_LENGTH)
             elif attribute_value:
                 expr = (
                     f"String(document.documentElement.getAttribute({_js_literal(attribute_value)}) ?? '')"
                     f".slice(0, {_MAX_EXTRACT_LENGTH})"
                 )
             else:
-                expr = f"String(document.body?.innerText ?? '').slice(0, {_MAX_EXTRACT_LENGTH})"
+                expr = extract_visible_text_js("document.body", _MAX_EXTRACT_LENGTH)
             raw = await _safe_cdp("Runtime", "evaluate", {"expression": expr, "returnByValue": True})
             return _normalize_evaluate_response(raw, "kahin_extract")
         except Exception as exc:  # noqa: BLE001 - MCP tools must return JSON errors

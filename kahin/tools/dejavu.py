@@ -25,19 +25,52 @@ def _limit(value: int, default: int = 50) -> int:
     return max(1, min(_MAX_LIMIT, result))
 
 
-def _network_summary(event: dict[str, Any]) -> dict[str, Any]:
+def _build_request_meta(events: list[dict[str, Any]]) -> dict[tuple[Any, str], dict[str, Any]]:
+    """Index requestId metadata across the buffer so response/failure events keep url and method."""
+    meta_map: dict[tuple[Any, str], dict[str, Any]] = {}
+    for ev in events:
+        if not isinstance(ev, dict):
+            continue
+        params = ev.get("params") or {}
+        rid = params.get("requestId")
+        if not isinstance(rid, str) or not rid:
+            continue
+        req = params.get("request") or {}
+        resp = _network_response_payload(ev)
+        entry = meta_map.setdefault((ev.get("session_id"), rid), {})
+        url = params.get("url") or req.get("url") or resp.get("url")
+        method = params.get("method") or req.get("method")
+        rtype = params.get("type") or params.get("resourceType")
+        cause = params.get("cause") or req.get("cause")
+        if url:
+            entry["url"] = url
+        if method:
+            entry["method"] = method
+        if rtype:
+            entry["resourceType"] = rtype
+        if cause:
+            entry["cause"] = cause
+    return meta_map
+
+
+def _network_summary(
+    event: dict[str, Any],
+    req_meta: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     """Keep the legacy network tool crawl-friendly by default."""
     params = event.get("params") or {}
     request = params.get("request") or {}
     response = _network_response_payload(event)
+    meta = req_meta or {}
     summary: dict[str, Any] = {
         "event": event.get("event"),
         "timestamp": event.get("timestamp"),
         "session_id": event.get("session_id"),
         "requestId": params.get("requestId"),
-        "url": params.get("url") or request.get("url") or response.get("url"),
-        "method": params.get("method") or request.get("method"),
-        "cause": params.get("cause") or request.get("cause"),
+        "url": params.get("url") or request.get("url") or response.get("url") or meta.get("url"),
+        "method": params.get("method") or request.get("method") or meta.get("method"),
+        "resourceType": params.get("type") or params.get("resourceType") or meta.get("resourceType"),
+        "cause": params.get("cause") or request.get("cause") or meta.get("cause"),
         "status": response.get("status"),
         "statusText": response.get("statusText"),
         "mimeType": response.get("mimeType"),
@@ -75,13 +108,20 @@ async def list_network_requests(limit: int = 20, detail: bool = False) -> str:
         err = await _require_engine()
         if err:
             return err
-        events = list(state._network_requests)[-_limit(limit, default=20):]
+        all_events = list(state._network_requests)
+        meta_map = _build_request_meta(all_events)
+        events = all_events[-_limit(limit, default=20):]
         dl = time.perf_counter() + 0.018
         items = [
             enrich_network_event(
                 event,
                 detail=detail,
-                summary=None if detail else _network_summary(event),
+                summary=None
+                if detail
+                else _network_summary(
+                    event,
+                    meta_map.get((event.get("session_id"), (event.get("params") or {}).get("requestId"))),
+                ),
                 deadline=dl,
             )
             for event in events

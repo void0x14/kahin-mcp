@@ -50,7 +50,27 @@ try:
 except ImportError:  # pragma: no cover - harness without the camoflox package
     launch_options = None  # type: ignore[assignment]
 
+try:
+    from camoufox.utils import launch_path
+except ImportError:  # pragma: no cover - harness without the camoflox package
+    launch_path = None  # type: ignore[assignment]
+
 logger = logging.getLogger(__name__)
+
+#: Antidetect (BrowserForge fingerprint) master switch. When on, the Mirage
+#: launch path skips ``launch_options()`` entirely, so no ``CAMOU_CONFIG_*``
+#: env var is ever produced: the browser reports its real navigator, screen
+#: and WebGL, no synthetic identity is generated, rotated or pinned, and the
+#: per-launch fingerprint churn disappears. Off by default; flip with
+#: ``KAHIN_ANTIDETECT=0`` to restore the spoofing layer.
+_ANTIDETECT_DEFAULT = "1"
+
+
+def _antidetect_disabled() -> bool:
+    """True when the BrowserForge fingerprint layer must not run."""
+    raw = os.environ.get("KAHIN_ANTIDETECT", _ANTIDETECT_DEFAULT).strip().lower()
+    return raw not in {"0", "false", "no", "off"}
+
 
 _REQUEST_TIMEOUT = 30.0
 _PAGE_NAVIGATE_RESPONSE_TIMEOUT = 5.0
@@ -1102,8 +1122,21 @@ class Mirage(BrowserEngine):
         # environment through to the Camoufox child verbatim (pipe.zig
         # buildEnvp reads /proc/self/environ).
         opts_t0 = time.monotonic()
-        if launch_options is None:
-            opts = {"env": {}, "firefox_user_prefs": {}}
+        if launch_options is None or _antidetect_disabled():
+            # Antidetect disabled: build the launch options WITHOUT a
+            # fingerprint. ``launch_options()`` always runs BrowserForge and
+            # ships the result as ``CAMOU_CONFIG_*`` env vars; that is the
+            # spoofing layer this path removes. The browser then reports its
+            # real navigator/screen/WebGL, and no synthetic identity is
+            # generated, rotated, or pinned. Only the environment, the
+            # executable and the explicit user prefs survive.
+            opts = {
+                "executable_path": launch_kwargs.get("executable_path"),
+                "args": list(launch_kwargs.get("args") or []),
+                "env": {},
+                "firefox_user_prefs": policy_prefs,
+                "headless": bool(headless),
+            }
         else:
             try:
                 opts = launch_options(config=policy_config, **launch_kwargs)
@@ -1127,7 +1160,12 @@ class Mirage(BrowserEngine):
         # defaults are preserved and the identity takes precedence. A failed
         # injection must never crash boot; fall back to a fresh random
         # fingerprint instead.
-        if self._identity_config is not None:
+        if self._identity_config is not None and _antidetect_disabled():
+            # A pinned identity IS a fingerprint. With the antidetect layer
+            # off there is nothing to pin, so the request is ignored rather
+            # than silently reintroducing the spoofing layer.
+            logger.warning("identity config ignored: antidetect layer is disabled")
+        elif self._identity_config is not None:
             if launch_options is None:
                 logger.warning("identity config ignored: camoufox launch_options unavailable")
             else:

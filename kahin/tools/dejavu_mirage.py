@@ -13,6 +13,7 @@ Juggler surface:
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import math
 import time
@@ -353,19 +354,52 @@ def _current_session_id() -> str | None:
         return None
 
 
-def _network_summary(event: dict[str, Any]) -> dict[str, Any]:
+def _build_request_meta(events: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """Index requestId metadata across the session buffer."""
+    meta_map: dict[str, dict[str, Any]] = {}
+    for ev in events:
+        if not isinstance(ev, dict):
+            continue
+        params = ev.get("params") or {}
+        rid = params.get("requestId")
+        if not isinstance(rid, str) or not rid:
+            continue
+        req = params.get("request") or {}
+        resp = _network_response_payload(ev)
+        entry = meta_map.setdefault(rid, {})
+        url = params.get("url") or req.get("url") or resp.get("url")
+        method = params.get("method") or req.get("method")
+        rtype = params.get("type") or params.get("resourceType")
+        cause = params.get("cause") or req.get("cause")
+        if url:
+            entry["url"] = url
+        if method:
+            entry["method"] = method
+        if rtype:
+            entry["resourceType"] = rtype
+        if cause:
+            entry["cause"] = cause
+    return meta_map
+
+
+def _network_summary(
+    event: dict[str, Any],
+    req_meta: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     """Return the crawl-friendly request identity without raw headers."""
     params = event.get("params") or {}
     request = params.get("request") or {}
     response = _network_response_payload(event)
+    meta = req_meta or {}
     summary: dict[str, Any] = {
         "event": event.get("event"),
         "timestamp": event.get("timestamp"),
         "session_id": event.get("session_id"),
-            "requestId": params.get("requestId"),
-        "url": params.get("url") or request.get("url") or response.get("url"),
-        "method": params.get("method") or request.get("method"),
-        "resourceType": params.get("type") or params.get("resourceType"),
+        "requestId": params.get("requestId"),
+        "url": params.get("url") or request.get("url") or response.get("url") or meta.get("url"),
+        "method": params.get("method") or request.get("method") or meta.get("method"),
+        "resourceType": params.get("type") or params.get("resourceType") or meta.get("resourceType"),
+        "cause": params.get("cause") or request.get("cause") or meta.get("cause"),
     }
     if response:
         mime_type = response.get("mimeType")
@@ -384,6 +418,72 @@ def _network_summary(event: dict[str, Any]) -> dict[str, Any]:
     if params.get("isIntercepted") is True:
         summary["isIntercepted"] = True
     return {key: value for key, value in summary.items() if value is not None}
+
+
+def _event_url(event: dict[str, Any], req_meta: dict[str, dict[str, Any]]) -> str:
+    params = event.get("params") or {}
+    request = params.get("request") or {}
+    response = _network_response_payload(event)
+    rid = params.get("requestId")
+    meta = req_meta.get(rid, {}) if isinstance(rid, str) else {}
+    return str(params.get("url") or request.get("url") or response.get("url") or meta.get("url") or "")
+
+
+def _event_status(event: dict[str, Any]) -> int | None:
+    response = _network_response_payload(event)
+    status = response.get("status")
+    if isinstance(status, Integral) and not isinstance(status, bool):
+        return int(status)
+    return None
+
+
+async def _attach_error_bodies(
+    engine: Any,
+    session_id: str | None,
+    selected: list[dict[str, Any]],
+    enriched_tail: list[dict[str, Any]],
+) -> None:
+    if not session_id or not callable(getattr(engine, "get_response_body", None)):
+        return
+    targets: list[tuple[int, str]] = []
+    for idx in range(len(selected) - 1, -1, -1):
+        ev = selected[idx]
+        if ev.get("event") != "responseReceived":
+            continue
+        status = _event_status(ev)
+        if status is None or status < 400:
+            continue
+        rid = (ev.get("params") or {}).get("requestId")
+        if isinstance(rid, str) and rid:
+            targets.append((idx, rid))
+            if len(targets) >= 5:
+                break
+    if not targets:
+        return
+
+    async def _fetch_one(rid: str) -> str | None:
+        try:
+            res = await asyncio.wait_for(
+                engine.get_response_body(rid, session_id=session_id),
+                timeout=0.35,
+            )
+        except Exception:  # noqa: BLE001
+            return None
+        if not isinstance(res, dict) or "error" in res:
+            return None
+        raw_b64 = res.get("base64body")
+        if not isinstance(raw_b64, str) or not raw_b64:
+            return None
+        try:
+            decoded = base64.b64decode(raw_b64, validate=False).decode("utf-8", errors="replace")
+        except Exception:  # noqa: BLE001
+            return None
+        return decoded[:1024]
+
+    results = await asyncio.gather(*(_fetch_one(rid) for _, rid in targets), return_exceptions=True)
+    for (idx, _), body in zip(targets, results):
+        if isinstance(body, str) and isinstance(enriched_tail[idx], dict):
+            enriched_tail[idx]["responseBody"] = body
 
 
 def _owner_session_id(request_id: str, preferred_session: str | None = None) -> str | None:
@@ -440,16 +540,50 @@ def _paired_network_events(request_id: str, session_id: str) -> tuple[dict[str, 
 
 
 @mcp.tool(name="kahin_mirage_network_requests", annotations=_RO)
-async def mirage_network_requests(limit: int = 50, detail: bool = False) -> str:
+async def mirage_network_requests(
+    limit: int = 50,
+    detail: bool = False,
+    url_filter: str | None = None,
+    status_min: int | None = None,
+    include_error_bodies: bool = True,
+) -> str:
     """Mirage: recent network requests from the buffered event stream
     (requestWillBeSent/responseReceived/requestFinished/requestFailed)."""
-    async with _healer_ref.safe("kahin_mirage_network_requests", limit=_ctx(limit, 64), detail=detail):
+    tool = "kahin_mirage_network_requests"
+    async with _healer_ref.safe(
+        tool,
+        limit=_ctx(limit, 64),
+        detail=detail,
+        url_filter=_ctx(url_filter, 120) if url_filter is not None else None,
+        status_min=_ctx(status_min, 32) if status_min is not None else None,
+        include_error_bodies=include_error_bodies,
+    ):
         if not isinstance(detail, bool):
-            return _error("kahin_mirage_network_requests", "invalid_parameter", "detail must be a boolean", field="detail")
-        effective, clamped, validation_error = _validate_limit("kahin_mirage_network_requests", limit)
+            return _error(tool, "invalid_parameter", "detail must be a boolean", field="detail")
+        if not isinstance(include_error_bodies, bool):
+            return _error(
+                tool, "invalid_parameter", "include_error_bodies must be a boolean", field="include_error_bodies",
+            )
+        effective, clamped, validation_error = _validate_limit(tool, limit)
         if validation_error:
             return validation_error
-        err = await _require_mirage_structured("kahin_mirage_network_requests")
+        needle = ""
+        if url_filter is not None:
+            checked_filter, validation_error = _validate_text(
+                tool, "url_filter", url_filter, max_length=_MAX_URL, allow_empty=True,
+            )
+            if validation_error:
+                return validation_error
+            assert checked_filter is not None
+            needle = checked_filter.strip().lower()
+        min_status: int | None = None
+        if status_min is not None:
+            if isinstance(status_min, bool) or not isinstance(status_min, Integral) or int(status_min) < 0:
+                return _error(
+                    tool, "invalid_parameter", "status_min must be a non-negative integer", field="status_min",
+                )
+            min_status = int(status_min)
+        err = await _require_mirage_structured(tool)
         if err:
             return err
         current_session = _current_session_id()
@@ -459,21 +593,44 @@ async def mirage_network_requests(limit: int = 50, detail: bool = False) -> str:
             and e.get("event") in _REQUEST_EVENTS
             and e.get("session_id") == current_session
         ]
-        selected = reqs[-effective:] if effective else []
+        meta_map = _build_request_meta(reqs)
+        filtered = reqs
+        if needle:
+            filtered = [e for e in filtered if needle in _event_url(e, meta_map).lower()]
+        if min_status is not None:
+            filtered = [
+                e for e in filtered
+                if e.get("event") == "requestFailed"
+                or ((st := _event_status(e)) is not None and st >= min_status)
+            ]
+        selected = filtered[-effective:] if effective else []
+        engine = _mirage_engine()
         missing_actions = _collect_next_action_ids(selected)
         if missing_actions:
             await resolve_server_actions_from_engine(
-                _mirage_engine(), current_session, missing_actions, reqs, budget_ms=14.0,
+                engine, current_session, missing_actions, reqs, budget_ms=14.0,
             )
         dl = time.perf_counter() + 0.018
         enriched_tail = [
             enrich_network_event(
-                item, detail=detail, summary=None if detail else _network_summary(item), deadline=dl,
+                item,
+                detail=detail,
+                summary=None
+                if detail
+                else _network_summary(item, meta_map.get((item.get("params") or {}).get("requestId"))),
+                deadline=dl,
             )
             for item in selected
         ]
+        if include_error_bodies and selected:
+            await _attach_error_bodies(engine, current_session, selected, enriched_tail)
         # Pass enriched tail while preserving total count metadata when clipped.
-        items = reqs[:-len(selected)] + enriched_tail if selected and len(reqs) > len(selected) else enriched_tail
+        if selected and len(filtered) > len(selected):
+            items = filtered[:-len(selected)] + enriched_tail
+        elif selected:
+            items = enriched_tail
+        else:
+            items = filtered
         return _bounded_list(items, int(limit), effective, clamped)
 
 

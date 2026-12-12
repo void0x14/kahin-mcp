@@ -15,6 +15,8 @@ All real Juggler methods — no fallbacks.
 
 from __future__ import annotations
 
+import asyncio
+from numbers import Integral
 from typing import Any
 
 import orjson
@@ -85,20 +87,52 @@ async def mirage_tab_new(url: str = "about:blank", browser_context_id: str | Non
 
 
 @mcp.tool(name="kahin_mirage_tab_switch", annotations=_RW)
-async def mirage_tab_switch(target_id: str) -> str:
-    """Mirage: route page-scoped calls to an existing tab by targetId."""
-    if not isinstance(target_id, str) or not target_id:
+async def mirage_tab_switch(target_id: str | None = None, index: int | None = None) -> str:
+    """Mirage: route page-scoped calls to an existing tab by targetId or 0-based index."""
+    if target_id is None and index is None:
+        return orjson.dumps({
+            "error": "Either target_id or index must be provided",
+            "code": "invalid_argument",
+            "field": "target_id",
+        }).decode()
+    if target_id is not None and (not isinstance(target_id, str) or not target_id):
         return orjson.dumps({
             "error": "target_id must be a non-empty string",
             "code": "invalid_argument",
             "field": "target_id",
         }).decode()
-    async with _healer_ref.safe("kahin_mirage_tab_switch", target_id=target_id[:80]):
+    if index is not None and (isinstance(index, bool) or not isinstance(index, Integral) or int(index) < 0):
+        return orjson.dumps({
+            "error": "index must be a non-negative integer",
+            "code": "invalid_argument",
+            "field": "index",
+        }).decode()
+    async with _healer_ref.safe(
+        "kahin_mirage_tab_switch",
+        target_id=target_id[:80] if isinstance(target_id, str) else None,
+        index=int(index) if index is not None else None,
+    ):
         err = await _require_mirage()
         if err:
             return err
         try:
-            result = await _mirage_engine().switch_page(target_id)
+            engine = _mirage_engine()
+            resolved_target_id = target_id
+            if resolved_target_id is None:
+                assert index is not None
+                pages: list[dict[str, Any]] = await engine.list_pages()
+                idx = int(index)
+                if idx >= len(pages):
+                    return orjson.dumps({
+                        "error": f"tab index {idx} out of range (open tabs: {len(pages)})",
+                        "code": "invalid_argument",
+                        "field": "index",
+                        "availableCount": len(pages),
+                    }).decode()
+                resolved_target_id = str(pages[idx].get("targetId") or "")
+            result = await engine.switch_page(resolved_target_id)
+            if index is not None and isinstance(result, dict):
+                result = {**result, "index": int(index)}
             return orjson.dumps(result, option=orjson.OPT_INDENT_2).decode()
         except RuntimeError as e:
             return orjson.dumps({"error": f"switch failed: {e}"}).decode()
@@ -124,15 +158,75 @@ async def mirage_tab_close(target_id: str) -> str:
             return orjson.dumps({"error": f"close failed: {e}"}).decode()
 
 
+async def _tab_metadata(engine: Any, session_id: str, fallback_url: str, fallback_title: str) -> tuple[str, str]:
+    open_dialogs = getattr(engine, "open_dialogs", None)
+    if callable(open_dialogs) and open_dialogs(session_id):
+        return fallback_url, fallback_title
+    call_fn = getattr(engine, "call", None)
+    if not callable(call_fn):
+        return fallback_url, fallback_title
+    try:
+        res = await asyncio.wait_for(
+            call_fn(
+                "Runtime.evaluate",
+                {
+                    "expression": "({url: String(location.href || ''), title: String(document.title || '')})",
+                    "returnByValue": True,
+                },
+                session_id=session_id,
+            ),
+            timeout=0.5,
+        )
+    except Exception:  # noqa: BLE001
+        return fallback_url, fallback_title
+    val = ((res.get("result") or {}).get("value")) if isinstance(res, dict) else None
+    if not isinstance(val, dict):
+        return fallback_url, fallback_title
+    url = str(val.get("url") or fallback_url)
+    title = str(val.get("title") or fallback_title)
+    return url, title
+
+
 @mcp.tool(name="kahin_mirage_tab_list", annotations=_RO)
 async def mirage_tab_list() -> str:
-    """Mirage: all open tabs with their Juggler session ids and the current one."""
+    """Mirage: all open tabs with index, url, title, Juggler session ids, and current flag."""
     async with _healer_ref.safe("kahin_mirage_tab_list"):
         err = await _require_mirage()
         if err:
             return err
-        pages: list[dict[str, Any]] = await _mirage_engine().list_pages()
-        return orjson.dumps(pages, option=orjson.OPT_INDENT_2).decode()
+        engine = _mirage_engine()
+        pages: list[dict[str, Any]] = await engine.list_pages()
+        target_infos = getattr(engine, "_target_infos", None)
+        if not isinstance(target_infos, dict):
+            target_infos = {}
+
+        meta_tasks = []
+        base_rows: list[tuple[int, str, str, bool, str, str]] = []
+        for idx, page in enumerate(pages):
+            tid = str(page.get("targetId") or "")
+            sid = str(page.get("sessionId") or "")
+            info = target_infos.get(tid) or {}
+            fb_url = str(page.get("url") or info.get("url") or "")
+            fb_title = str(page.get("title") or info.get("title") or "")
+            base_rows.append((idx, tid, sid, bool(page.get("current")), fb_url, fb_title))
+            meta_tasks.append(_tab_metadata(engine, sid, fb_url, fb_title))
+
+        resolved_meta = await asyncio.gather(*meta_tasks, return_exceptions=True) if meta_tasks else []
+        enriched: list[dict[str, Any]] = []
+        for (idx, tid, sid, current, fb_url, fb_title), meta in zip(base_rows, resolved_meta):
+            if isinstance(meta, tuple) and len(meta) == 2:
+                url, title = meta
+            else:
+                url, title = fb_url, fb_title
+            enriched.append({
+                "index": idx,
+                "targetId": tid,
+                "sessionId": sid,
+                "current": current,
+                "url": url,
+                "title": title,
+            })
+        return orjson.dumps(enriched, option=orjson.OPT_INDENT_2).decode()
 
 
 @mcp.tool(name="kahin_mirage_tab_bring_front", annotations=_RW)

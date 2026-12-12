@@ -27,6 +27,7 @@ evidence and the way out. ``KAHIN_HARNESS=0`` disables the layer.
 
 from __future__ import annotations
 
+import ast
 import asyncio
 import base64
 import hashlib
@@ -423,15 +424,37 @@ def _failure_of(raw: Any) -> dict[str, Any] | None:
         payload = json.loads(text)
     except (TypeError, ValueError):
         return None
-    if not isinstance(payload, dict) or "error" not in payload or not payload.get("error"):
+    if not isinstance(payload, dict):
         return None
-    from kahin import media as _media  # noqa: PLC0415
+    if "error" in payload and payload.get("error"):
+        from kahin import media as _media  # noqa: PLC0415
 
-    return {
-        "error": _media.redact_text(str(payload.get("error")))[:_ERROR_TEXT_LIMIT],
-        "code": payload.get("code"),
-        "cause": payload.get("cause"),
-    }
+        return {
+            "error": _media.redact_text(str(payload.get("error")))[:_ERROR_TEXT_LIMIT],
+            "code": payload.get("code"),
+            "cause": payload.get("cause"),
+        }
+    exc_details = payload.get("exceptionDetails")
+    if exc_details:
+        from kahin import media as _media  # noqa: PLC0415
+
+        msg = ""
+        if isinstance(exc_details, dict):
+            exc_obj = exc_details.get("exception") if isinstance(exc_details.get("exception"), dict) else {}
+            msg = str(
+                exc_obj.get("description")
+                or exc_details.get("text")
+                or exc_details.get("message")
+                or exc_details
+            )
+        else:
+            msg = str(exc_details)
+        return {
+            "error": _media.redact_text(msg or "JavaScript evaluation failed")[:_ERROR_TEXT_LIMIT],
+            "code": payload.get("code") or "javascript_error",
+            "cause": payload.get("cause"),
+        }
+    return None
 
 
 def _unsuccessful_of(name: str, raw: Any) -> dict[str, Any] | None:
@@ -969,9 +992,32 @@ _HOTSWAP_SHARED_CORE = frozenset({
     "kahin.locators",
     "kahin.actionability",
     "kahin.expect",
+    "kahin.page_state",
+    "kahin.media",
+    "kahin.dom_stream",
+    "kahin.agent_snapshot",
+    "kahin.window_inventory",
     "kahin.tools.pilot_mirage",
 })
+_HOTSWAP_CORE_ORDER: tuple[str, ...] = (
+    "kahin.locators",
+    "kahin.actionability",
+    "kahin.dom_stream",
+    "kahin.agent_snapshot",
+    "kahin.media",
+    "kahin.page_state",
+    "kahin.humanize",
+    "kahin.expect",
+    "kahin.residual_self.fate",
+    "kahin.the_source.architect",
+    "kahin.the_twins.chassis",
+    "kahin.the_twins.capabilities",
+    "kahin.the_twins.mirage",
+    "kahin.the_twins.shadow",
+)
+_HOTSWAP_CORE_RANK = {mod: idx for idx, mod in enumerate(_HOTSWAP_CORE_ORDER)}
 _MODULE_MTIMES: dict[str, int] = {}
+_MCP_INSTRUCTIONS_MTIME: int | None = None
 _KAHIN_ROOT = str(Path(__file__).resolve().parent)
 _JUGGLER_TRACE_RE = re.compile(r"chrome://juggler/content/([^\s:'\"]+):(\d+)")
 
@@ -1004,21 +1050,82 @@ def _expand_hotswap_targets(targets: list[str]) -> list[str]:
             ):
                 target_set.add(name)
 
-    def _order_key(name: str) -> tuple[int, str]:
+    def _order_key(name: str) -> tuple[int, int, str]:
         if not name.startswith("kahin.tools."):
-            return (0, name)
+            if name in _HOTSWAP_CORE_RANK:
+                return (0, _HOTSWAP_CORE_RANK[name], name)
+            return (1, 0, name)
         if name == "kahin.tools._common":
-            return (1, name)
+            return (2, 0, name)
         if name == "kahin.tools.pilot_mirage":
-            return (2, name)
+            return (3, 0, name)
         if name == "kahin.tools.dom_stream_mirage":
-            return (3, name)
-        return (4, name)
+            return (4, 0, name)
+        return (5, 0, name)
 
     return sorted(target_set, key=_order_key)
 
 
+def _extract_mcp_instructions_from_file(path: str) -> str | None:
+    """Parse ``FastMCP(..., instructions=...)`` string constant from ``kahin/_mcp.py``."""
+    try:
+        tree = ast.parse(Path(path).read_text(encoding="utf-8"), filename=path)
+    except (OSError, SyntaxError):
+        return None
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        func = node.func
+        func_name = func.id if isinstance(func, ast.Name) else (func.attr if isinstance(func, ast.Attribute) else None)
+        if func_name != "FastMCP":
+            continue
+        for kw in node.keywords:
+            if kw.arg == "instructions" and isinstance(kw.value, ast.Constant) and isinstance(kw.value.value, str):
+                return kw.value.value
+    return None
+
+
+def _refresh_mcp_instructions(mcp: Any) -> bool:
+    """Refresh live FastMCP instructions when ``kahin/_mcp.py`` changes on disk."""
+    global _MCP_INSTRUCTIONS_MTIME
+    mod = sys.modules.get("kahin._mcp")
+    path = getattr(mod, "__file__", None)
+    if not isinstance(path, str) or not path.endswith(".py"):
+        return False
+    try:
+        mtime = os.stat(path).st_mtime_ns
+    except OSError:
+        return False
+    if _MCP_INSTRUCTIONS_MTIME is None:
+        _MCP_INSTRUCTIONS_MTIME = mtime
+        return False
+    if mtime == _MCP_INSTRUCTIONS_MTIME:
+        return False
+    new_instructions = _extract_mcp_instructions_from_file(path)
+    if new_instructions is None:
+        return False
+    server = getattr(mcp, "_mcp_server", None)
+    if server is not None:
+        server.instructions = new_instructions
+    prop = getattr(type(mcp), "instructions", None)
+    if not isinstance(prop, property) or prop.fset is not None:
+        try:
+            mcp.instructions = new_instructions
+        except AttributeError:
+            pass
+    _MCP_INSTRUCTIONS_MTIME = mtime
+    return True
+
+
 def _record_module_mtimes() -> None:
+    global _MCP_INSTRUCTIONS_MTIME
+    mcp_mod = sys.modules.get("kahin._mcp")
+    mcp_path = getattr(mcp_mod, "__file__", None)
+    if isinstance(mcp_path, str) and mcp_path.endswith(".py"):
+        try:
+            _MCP_INSTRUCTIONS_MTIME = os.stat(mcp_path).st_mtime_ns
+        except OSError:
+            pass
     for name, mod in list(sys.modules.items()):
         if not name.startswith("kahin.") or name in _HOTSWAP_PROTECTED:
             continue
@@ -1045,7 +1152,10 @@ def _changed_kahin_modules() -> list[str]:
         prev = _MODULE_MTIMES.get(name)
         if prev is not None and mtime != prev:
             changed.append(name)
-    return sorted(changed, key=lambda n: (n.startswith("kahin.tools."), n))
+    return sorted(
+        changed,
+        key=lambda n: (n.startswith("kahin.tools."), _HOTSWAP_CORE_RANK.get(n, len(_HOTSWAP_CORE_ORDER)), n),
+    )
 
 
 def _reload_one_module(
@@ -1095,15 +1205,26 @@ def hotswap_modules(mcp: Any, target_module: str | None = None, *, auto: bool = 
     """Reload edited ``kahin.*`` modules in-process, preserving ``kahin._state``."""
     if not _MODULE_MTIMES:
         _record_module_mtimes()
+    instructions_refreshed = _refresh_mcp_instructions(mcp)
     if target_module:
         if target_module in _HOTSWAP_PROTECTED:
+            if target_module == "kahin._mcp" and instructions_refreshed:
+                return {
+                    "reloaded": [],
+                    "auto": auto,
+                    "enginePreserved": True,
+                    "instructionsRefreshed": True,
+                }
             return {"reloaded": [], "error": f"{target_module} is protected", "code": "protected_module"}
         targets = _expand_hotswap_targets([target_module])
     else:
         changed = _changed_kahin_modules()
         targets = _expand_hotswap_targets(changed) if changed else []
     if not targets:
-        return {"reloaded": [], "auto": auto, "enginePreserved": True}
+        res: dict[str, Any] = {"reloaded": [], "auto": auto, "enginePreserved": True}
+        if instructions_refreshed:
+            res["instructionsRefreshed"] = True
+        return res
     preserve_fate = "kahin.residual_self.fate" not in targets
     reloaded: list[str] = []
     for mod_name in targets:
@@ -1115,7 +1236,10 @@ def hotswap_modules(mcp: Any, target_module: str | None = None, *, auto: bool = 
     from kahin import _state as state  # noqa: PLC0415
     eng = state._current_engine
     pid = getattr(getattr(eng, "_process", None), "pid", None)
-    return {"reloaded": reloaded, "auto": auto, "enginePreserved": True, "pid": pid}
+    out: dict[str, Any] = {"reloaded": reloaded, "auto": auto, "enginePreserved": True, "pid": pid}
+    if instructions_refreshed:
+        out["instructionsRefreshed"] = True
+    return out
 
 
 def _read_source_line(path: str, lineno: int) -> str | None:

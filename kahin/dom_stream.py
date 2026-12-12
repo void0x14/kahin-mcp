@@ -11,13 +11,16 @@ from __future__ import annotations
 
 import orjson
 
+from kahin.locators import VISIBLE_CHECK_JS
+
 DOM_STREAM_BINDING_NAME = "__dom_notify_v1"
 DOM_STREAM_GLOBAL = "kahin.dom.stream.v1"
 
 
 # This is intentionally plain page JavaScript. It uses only Web APIs available
 # in Firefox/Camoufox and does not invent a CDP DOM domain for Juggler.
-DOM_STREAM_INIT_SCRIPT = r"""
+DOM_STREAM_INIT_SCRIPT = (
+    r"""
 (() => {
   const KEY = Symbol.for("kahin.dom.stream.v1");
   const LEGACY_KEY = "__kahin_dom_stream_v1";
@@ -46,13 +49,8 @@ DOM_STREAM_INIT_SCRIPT = r"""
     return text.length > limit ? text.slice(0, limit) + "…" : text;
   };
 
-  const visible = (el) => {
-    if (!(el instanceof Element)) return false;
-    const rect = el.getBoundingClientRect();
-    const style = window.getComputedStyle(el);
-    return rect.width > 0 && rect.height > 0 &&
-      style.visibility !== "hidden" && style.display !== "none";
-  };
+  __VISIBLE_CHECK_JS__
+  const visible = (el) => __kahinIsTrulyVisible(el);
 
   const roleOf = (el) => {
     const explicit = el.getAttribute("role");
@@ -458,7 +456,7 @@ DOM_STREAM_INIT_SCRIPT = r"""
       const rect = el.getBoundingClientRect();
       if (action === "click" || action === "hover") {
         const style = window.getComputedStyle(el);
-        if (rect.width <= 0 || rect.height <= 0 || style.display === "none" || style.visibility === "hidden" || style.pointerEvents === "none") {
+        if (!visible(el) || style.pointerEvents === "none") {
           return {error: "element is not actionable", code: "element_not_actionable", reason: "not_visible", nodeId};
         }
         if (action === "click" && (el.disabled === true || (el.matches && el.matches(":disabled")) || el.getAttribute("aria-disabled") === "true")) {
@@ -468,8 +466,25 @@ DOM_STREAM_INIT_SCRIPT = r"""
       const x = rect.x + (rect.width <= 1 ? rect.width * 0.25 : rect.width / 2);
       const y = rect.y + (rect.height <= 1 ? rect.height * 0.25 : rect.height / 2);
       if (action === "click" || action === "hover") {
-        const hit = document.elementFromPoint(x, y);
-        if (hit && hit !== el && !el.contains(hit)) {
+        const root = el.getRootNode ? el.getRootNode() : document;
+        const hit = (root && typeof root.elementFromPoint === "function" ? root.elementFromPoint(x, y) : null)
+          || document.elementFromPoint(x, y);
+        if (!hit) {
+          return {error: "element is outside viewport", code: "element_not_actionable", reason: "not_in_viewport", nodeId};
+        }
+        let cur = hit;
+        let contained = false;
+        while (cur) {
+          if (cur === el) { contained = true; break; }
+          const nextParent = cur.parentNode || cur.host || null;
+          if (nextParent) {
+            cur = nextParent;
+          } else {
+            const rn = cur.getRootNode ? cur.getRootNode() : null;
+            cur = (rn && rn !== cur && rn.host) ? rn.host : null;
+          }
+        }
+        if (!contained) {
           return {error: "element is obscured", code: "element_not_actionable", reason: "obscured", hit: String(hit.tagName || "").toLowerCase(), nodeId};
         }
       }
@@ -488,7 +503,8 @@ DOM_STREAM_INIT_SCRIPT = r"""
 
   boot({});
 })();
-"""
+""".replace("__VISIBLE_CHECK_JS__", VISIBLE_CHECK_JS)
+)
 
 
 def js_call(method: str, params: dict[str, object] | None = None) -> str:

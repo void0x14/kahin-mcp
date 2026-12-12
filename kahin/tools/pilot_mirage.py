@@ -28,7 +28,8 @@ import orjson
 from kahin._mcp import mcp
 from kahin.actionability import wait_for_ready
 from kahin.humanize import KeySpec, key_defaults as _key_defaults, resolve_key
-from kahin.locators import parse_locator, selector_all_js, selector_js
+from kahin.locators import VISIBLE_CHECK_JS, parse_locator, selector_all_js, selector_js
+from kahin.page_state import collect_page_state, current_network_index, extract_visible_text_js
 from kahin.residual_self.fate import (
     fallback_role_selector,
     learn_flow_delta,
@@ -184,6 +185,18 @@ def _is_error_response(raw: str) -> bool:
     except orjson.JSONDecodeError:
         return True
     return isinstance(payload, dict) and bool(payload.get("error"))
+
+
+def _is_empty_json_reply(raw: Any) -> bool:
+    if raw is None or raw == "" or raw == "{}":
+        return True
+    if not isinstance(raw, str):
+        return raw == {}
+    try:
+        parsed = orjson.loads(raw)
+        return parsed == {} or parsed is None
+    except orjson.JSONDecodeError:
+        return False
 
 
 _EDITABLE_PREPARE_BODY_JS = (
@@ -983,6 +996,50 @@ async def _capture_page_session(tool: str) -> tuple[str | None, str | None]:
     return session_id, None
 
 
+def _session_url(session_id: str | None) -> str | None:
+    """Return the cached URL for ``session_id`` (or current target) without IPC."""
+    try:
+        engine = _mirage_engine()
+    except Exception:  # noqa: BLE001
+        return None
+    infos = getattr(engine, "_target_infos", None)
+    sessions = getattr(engine, "_sessions", None)
+    if not isinstance(infos, dict) or not isinstance(sessions, dict):
+        return None
+    if session_id:
+        for tid, sid in sessions.items():
+            if sid == session_id:
+                url = (infos.get(tid) or {}).get("url")
+                return url if isinstance(url, str) and url else None
+    get_cur = getattr(engine, "get_current_target", None)
+    tid = get_cur() if callable(get_cur) else getattr(engine, "_current_target", None)
+    url = (infos.get(tid or "") or {}).get("url")
+    return url if isinstance(url, str) and url else None
+
+
+async def _attach_page_state(
+    payload: dict[str, Any],
+    *,
+    session_id: str | None,
+    frame_id: str | None = None,
+    before_net_len: int = 0,
+    before_url: str | None = None,
+    settle_ms: int = 250,
+) -> None:
+    """Attach live post-action ``pageState``; never fail the underlying action."""
+    try:
+        payload["pageState"] = await collect_page_state(
+            _mirage_engine(),
+            session_id,
+            frame_id=frame_id,
+            before_net_len=before_net_len,
+            before_url=before_url,
+            settle_ms=settle_ms,
+        )
+    except Exception:  # noqa: BLE001 - pageState must never break an action tool
+        pass
+
+
 def _q(selector: str) -> str:
     """Python string -> JS string literal (quotes/unicode safe)."""
     return orjson.dumps(selector).decode()
@@ -1372,17 +1429,36 @@ async def _element_point(
         return err
     expr = (
         "(() => {"
+        f"  {VISIBLE_CHECK_JS}"
         f"  const el = {selector_js(selector)};"
-        '  if (!el) return {"error": "not found", "code": "element_not_found"};'
+        '  if (!el || el.nodeType !== 1 || typeof el.getBoundingClientRect !== "function") return {"error": "not found", "code": "element_not_found"};'
+        '  if (!__kahinIsTrulyVisible(el)) return {"error": "element is not actionable", "code": "element_not_actionable", "reason": "not_visible"};'
+        '  if (el.disabled === true || (el.matches && el.matches(":disabled")) || el.getAttribute("aria-disabled") === "true") return {"error": "element is disabled", "code": "element_not_actionable", "reason": "disabled"};'
         '  el.scrollIntoView({block: "center", inline: "center", behavior: "instant"});'
         "  const r = el.getBoundingClientRect();"
         "  const style = getComputedStyle(el);"
-        '  if (r.width <= 0 || r.height <= 0 || style.display === "none" || style.visibility === "hidden" || style.pointerEvents === "none") return {"error": "element is not actionable", "code": "element_not_actionable", "reason": "not_visible"};'
-        '  if (el.disabled === true || (el.matches && el.matches(":disabled")) || el.getAttribute("aria-disabled") === "true") return {"error": "element is disabled", "code": "element_not_actionable", "reason": "disabled"};'
+        '  if (r.width <= 0 || r.height <= 0 || style.pointerEvents === "none") return {"error": "element is not actionable", "code": "element_not_actionable", "reason": "not_visible"};'
         "  const localX = r.left + (r.width <= 1 ? r.width * 0.25 : r.width / 2);"
         "  const localY = r.top + (r.height <= 1 ? r.height * 0.25 : r.height / 2);"
-        "  const hit = document.elementFromPoint(localX, localY);"
-        '  if (hit && hit !== el && !el.contains(hit)) return {"error": "element is obscured", "code": "element_not_actionable", "reason": "obscured", "hit": String(hit.tagName || "").toLowerCase()};'
+        "  const vw = window.innerWidth || document.documentElement.clientWidth || 0;"
+        "  const vh = window.innerHeight || document.documentElement.clientHeight || 0;"
+        '  if (localX < 0 || localY < 0 || localX >= vw || localY >= vh || r.right <= 0 || r.bottom <= 0 || r.left >= vw || r.top >= vh) return {"error": "element is outside viewport", "code": "element_not_actionable", "reason": "not_in_viewport"};'
+        "  const root = el.getRootNode ? el.getRootNode() : document;"
+        '  const hit = (root && typeof root.elementFromPoint === "function" ? root.elementFromPoint(localX, localY) : null) || document.elementFromPoint(localX, localY);'
+        '  if (!hit) return {"error": "element is not in viewport", "code": "element_not_actionable", "reason": "not_in_viewport"};'
+        "  let cur = hit;"
+        "  let contained = false;"
+        "  while (cur) {"
+        "    if (cur === el) { contained = true; break; }"
+        "    const nextParent = cur.parentNode || cur.host || null;"
+        "    if (nextParent) {"
+        "      cur = nextParent;"
+        "    } else {"
+        "      const rn = cur.getRootNode ? cur.getRootNode() : null;"
+        "      cur = (rn && rn !== cur && rn.host) ? rn.host : null;"
+        "    }"
+        "  }"
+        '  if (!contained) return {"error": "element is obscured", "code": "element_not_actionable", "reason": "obscured", "hit": String(hit.tagName || "").toLowerCase()};'
         "  return {x: localX, y: localY};"
         "})()"
     )
@@ -1591,6 +1667,8 @@ async def mirage_click(selector: str, timeout: float = 10.0, return_snapshot: bo
         if capture_error:
             return capture_error
         assert session_id is not None
+        before_net_len = current_network_index()
+        before_url = _session_url(session_id)
         ready = await _prepare_click_ready(
             "kahin_mirage_click", selector_value, "click",
             timeout=timeout_value, frame_id=frame_id, session_id=session_id,
@@ -1613,16 +1691,25 @@ async def mirage_click(selector: str, timeout: float = 10.0, return_snapshot: bo
         up = await _dispatch_mouse("mouseup", x, y, button=0, buttons=0, session_id=session_id)
         if _is_error_response(up):
             return up
-        result = {
-            "clicked": selector_value, "x": x, "y": y, "waited": True,
-            "mousedown": down, "mouseup": up,
-        }
+        result: dict[str, Any] = {"clicked": selector_value, "x": x, "y": y, "waited": True}
+        if not _is_empty_json_reply(down):
+            result["mousedown"] = down
+        if not _is_empty_json_reply(up):
+            result["mouseup"] = up
         if flow_ctx.get("frameworks"):
             result["flowMode"] = flow_ctx.get("mode")
             result["frameworks"] = flow_ctx.get("frameworks")
         if return_snapshot:
             from kahin.tools.agent_mirage import _snapshot_for_session  # noqa: PLC0415
             result["snapshot"] = orjson.loads(await _snapshot_for_session(session_id, max_tokens=1500, frame_id=frame_id))
+        await _attach_page_state(
+            result,
+            session_id=session_id,
+            frame_id=frame_id,
+            before_net_len=before_net_len,
+            before_url=before_url,
+            settle_ms=2500,
+        )
         return orjson.dumps(result, option=orjson.OPT_INDENT_2).decode()
 
 
@@ -1663,6 +1750,8 @@ async def mirage_type(
         if capture_error:
             return capture_error
         assert session_id is not None
+        before_net_len = current_network_index()
+        before_url = _session_url(session_id)
         selector_value, wait_err = await _resolve_active_selector(
             "kahin_mirage_type", selector_value, "type", frame_id, session_id, timeout_value,
         )
@@ -1702,6 +1791,14 @@ async def mirage_type(
             if return_snapshot:
                 from kahin.tools.agent_mirage import _snapshot_for_session  # noqa: PLC0415
                 payload["snapshot"] = orjson.loads(await _snapshot_for_session(session_id, max_tokens=1500, frame_id=frame_id))
+            await _attach_page_state(
+                payload,
+                session_id=session_id,
+                frame_id=frame_id,
+                before_net_len=before_net_len,
+                before_url=before_url,
+                settle_ms=150,
+            )
             return orjson.dumps(payload, option=orjson.OPT_INDENT_2).decode()
         focused, err = await _focus_element_once("kahin_mirage_type", selector_value, frame_id, session_id, clear=clear)
         if err:
@@ -1799,12 +1896,20 @@ async def mirage_type(
         if return_snapshot:
             from kahin.tools.agent_mirage import _snapshot_for_session  # noqa: PLC0415
             payload["snapshot"] = orjson.loads(await _snapshot_for_session(session_id, max_tokens=1500, frame_id=frame_id))
+        await _attach_page_state(
+            payload,
+            session_id=session_id,
+            frame_id=frame_id,
+            before_net_len=before_net_len,
+            before_url=before_url,
+            settle_ms=150,
+        )
         return orjson.dumps(payload, option=orjson.OPT_INDENT_2).decode()
 
 
 @mcp.tool(name="kahin_mirage_get_text", annotations=_RO)
 async def mirage_get_text(selector: str, frame_id: str | None = None) -> str:
-    """Mirage: trimmed textContent of the first matching element.
+    """Mirage: trimmed visible text of the first matching element.
     frame_id: target an iframe (kahin_mirage_frame_tree); main frame default."""
     selector_value, error = _text_arg(
         selector, tool="kahin_mirage_get_text", field="selector", maximum=_MAX_SELECTOR_LENGTH,
@@ -1814,12 +1919,7 @@ async def mirage_get_text(selector: str, frame_id: str | None = None) -> str:
     if not selector_value:
         return _json_error("kahin_mirage_get_text", "selector must not be empty", "invalid_argument", field="selector")
     async with _healer_ref.safe("kahin_mirage_get_text", selector=selector_value[:80], frame_id=frame_id):
-        expr = (
-            "(() => {"
-            f"  const el = {selector_js(selector_value)};"
-            f"  return el ? (el.textContent || '').trim().slice(0, {_MAX_RETURNED_TEXT}) : null;"
-            "})()"
-        )
+        expr = extract_visible_text_js(selector_js(selector_value), _MAX_RETURNED_TEXT)
         return await _safe_mirage_evaluate("kahin_mirage_get_text", expr, frame_id)
 
 
@@ -2338,15 +2438,27 @@ async def mirage_mouse_click(x: float, y: float, button: int = 0) -> str:
     async with _healer_ref.safe(
         tool, x=x_value, y=y_value, button=button_value,
     ):
+        before_net_len = current_network_index()
+        before_url = _session_url(session_id)
         down = await _dispatch_mouse("mousedown", x_value, y_value, button=button_value, buttons=1, session_id=session_id)
         if _is_error_response(down):
             return down
         up = await _dispatch_mouse("mouseup", x_value, y_value, button=button_value, buttons=0, session_id=session_id)
         if _is_error_response(up):
             return up
-        return orjson.dumps({
-            "x": x_value, "y": y_value, "button": button_value, "mousedown": down, "mouseup": up,
-        }, option=orjson.OPT_INDENT_2).decode()
+        payload: dict[str, Any] = {"x": x_value, "y": y_value, "button": button_value}
+        if not _is_empty_json_reply(down):
+            payload["mousedown"] = down
+        if not _is_empty_json_reply(up):
+            payload["mouseup"] = up
+        await _attach_page_state(
+            payload,
+            session_id=session_id,
+            before_net_len=before_net_len,
+            before_url=before_url,
+            settle_ms=2500,
+        )
+        return orjson.dumps(payload, option=orjson.OPT_INDENT_2).decode()
 
 
 @mcp.tool(name="kahin_mirage_mouse_move", annotations=_RW)
@@ -2473,6 +2585,8 @@ async def mirage_key_press(
         if capture_error:
             return capture_error
         assert session_id is not None
+        before_net_len = current_network_index()
+        before_url = _session_url(session_id)
         if selector_value:
             wait_err = await _wait_selector_mounted(tool, selector_value, frame_id, session_id, timeout_value)
             if wait_err:
@@ -2498,15 +2612,26 @@ async def mirage_key_press(
             "key": spec.key,
             "code": spec.code,
             "keyCode": spec.key_code,
-            "keyDown": down,
-            "keyUp": up,
         }
+        if not _is_empty_json_reply(down):
+            payload["keyDown"] = down
+        if not _is_empty_json_reply(up):
+            payload["keyUp"] = up
         if spec.modifiers:
             payload["modifiers"] = list(spec.modifiers)
         if selector_value:
             payload["selector"] = selector_value
         if flow_ctx.get("frameworks"):
             payload["flowMode"] = flow_ctx.get("mode")
+        settle_ms = 2500 if spec.key in ("Enter", "Space", " ") else 150
+        await _attach_page_state(
+            payload,
+            session_id=session_id,
+            frame_id=frame_id,
+            before_net_len=before_net_len,
+            before_url=before_url,
+            settle_ms=settle_ms,
+        )
         return orjson.dumps(payload, option=orjson.OPT_INDENT_2).decode()
 
 
@@ -2548,6 +2673,8 @@ async def mirage_key_text_fast(
         if capture_error:
             return capture_error
         assert session_id is not None
+        before_net_len = current_network_index()
+        before_url = _session_url(session_id)
         outcome, type_err = await _dispatch_text_keys(
             tool,
             text_value,
@@ -2561,14 +2688,23 @@ async def mirage_key_text_fast(
         if type_err:
             return type_err
         assert outcome is not None
-        return orjson.dumps({
+        payload: dict[str, Any] = {
             "typed": outcome["typed_length"],
             "cleared": outcome["cleared"],
             "value": outcome["value"],
             "valueLength": outcome["valueLength"],
             "flowMode": outcome["flowMode"],
             "frameworks": outcome["frameworks"],
-        }, option=orjson.OPT_INDENT_2).decode()
+        }
+        await _attach_page_state(
+            payload,
+            session_id=session_id,
+            frame_id=frame_id,
+            before_net_len=before_net_len,
+            before_url=before_url,
+            settle_ms=150,
+        )
+        return orjson.dumps(payload, option=orjson.OPT_INDENT_2).decode()
 
 
 @mcp.tool(name="kahin_mirage_scroll", annotations=_RW)

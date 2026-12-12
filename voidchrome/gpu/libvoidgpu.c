@@ -13,23 +13,30 @@
 #define GL_VERSION                          0x1F02
 #define GL_MAX_TEXTURE_SIZE                 0x0D33
 #define GL_MAX_VIEWPORT_DIMS                0x0D3A
+#define GL_ALIASED_POINT_SIZE_RANGE         0x846D
 #define GL_MAX_RENDERBUFFER_SIZE            0x84E8
 #define GL_MAX_CUBE_MAP_TEXTURE_SIZE        0x851C
 #define GL_MAX_VERTEX_ATTRIBS               0x8869
 #define GL_MAX_TEXTURE_IMAGE_UNITS          0x8872
+#define GL_MAX_VERTEX_TEXTURE_IMAGE_UNITS   0x8B4C
 #define GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS 0x8B4D
+#define GL_MAX_VERTEX_UNIFORM_VECTORS       0x8DFB
+#define GL_MAX_VARYING_VECTORS              0x8DFC
+#define GL_MAX_FRAGMENT_UNIFORM_VECTORS     0x8DFD
 #define GL_RGB                              0x1907
 #define GL_RGBA                             0x1908
 #define GL_UNSIGNED_BYTE                    0x1401
 
 typedef const unsigned char* (*glGetString_fn)(unsigned int name);
 typedef void (*glGetIntegerv_fn)(unsigned int pname, int* data);
+typedef void (*glGetFloatv_fn)(unsigned int pname, float* data);
 typedef void (*glReadPixels_fn)(int x, int y, int width, int height, unsigned int format, unsigned int type, void* pixels);
 typedef void* (*getproc_fn)(const char* procname);
 typedef void* (*dlsym_fn)(void*, const char*);
 
 static glGetString_fn real_glGetString = NULL;
 static glGetIntegerv_fn real_glGetIntegerv = NULL;
+static glGetFloatv_fn real_glGetFloatv = NULL;
 static glReadPixels_fn real_glReadPixels = NULL;
 static getproc_fn real_glXGetProcAddress = NULL;
 static getproc_fn real_glXGetProcAddressARB = NULL;
@@ -46,7 +53,12 @@ typedef struct {
     int max_cube_map_texture_size;
     int max_vertex_attribs;
     int max_texture_image_units;
+    int max_vertex_texture_image_units;
     int max_combined_texture_image_units;
+    int max_vertex_uniform_vectors;
+    int max_fragment_uniform_vectors;
+    int max_varying_vectors;
+    float max_point_size;
     time_t last_mtime;
     int loaded;
 } gpu_cfg_t;
@@ -141,13 +153,27 @@ static void reload_cfg_if_needed(void) {
                 else if (strcmp(k, "MAX_CUBE_MAP_TEXTURE_SIZE") == 0) g_cfg.max_cube_map_texture_size = atoi(v);
                 else if (strcmp(k, "MAX_VERTEX_ATTRIBS") == 0) g_cfg.max_vertex_attribs = atoi(v);
                 else if (strcmp(k, "MAX_TEXTURE_IMAGE_UNITS") == 0) g_cfg.max_texture_image_units = atoi(v);
+                else if (strcmp(k, "MAX_VERTEX_TEXTURE_IMAGE_UNITS") == 0) g_cfg.max_vertex_texture_image_units = atoi(v);
                 else if (strcmp(k, "MAX_COMBINED_TEXTURE_IMAGE_UNITS") == 0) g_cfg.max_combined_texture_image_units = atoi(v);
+                else if (strcmp(k, "MAX_VERTEX_UNIFORM_VECTORS") == 0) g_cfg.max_vertex_uniform_vectors = atoi(v);
+                else if (strcmp(k, "MAX_FRAGMENT_UNIFORM_VECTORS") == 0) g_cfg.max_fragment_uniform_vectors = atoi(v);
+                else if (strcmp(k, "MAX_VARYING_VECTORS") == 0) g_cfg.max_varying_vectors = atoi(v);
+                else if (strcmp(k, "MAX_POINT_SIZE") == 0) g_cfg.max_point_size = (float)atof(v);
             }
             fclose(f);
             g_cfg.last_mtime = st.st_mtime;
         }
     }
     g_cfg.loaded = 1;
+    if (has_file) {
+        char pid_path[280];
+        snprintf(pid_path, sizeof(pid_path), "%s.pid", path);
+        FILE* pf = fopen(pid_path, "w");
+        if (pf) {
+            fprintf(pf, "%d\n", (int)getpid());
+            fclose(pf);
+        }
+    }
     pthread_mutex_unlock(&g_lock);
 }
 
@@ -163,21 +189,27 @@ static void hooked_glGetIntegerv(unsigned int pname, int* data) {
     if (real_glGetIntegerv) real_glGetIntegerv(pname, data);
     if (!data) return;
     reload_cfg_if_needed();
-    if (pname == GL_MAX_TEXTURE_SIZE && g_cfg.max_texture_size > 0 && *data > g_cfg.max_texture_size) {
-        *data = g_cfg.max_texture_size;
-    } else if (pname == GL_MAX_RENDERBUFFER_SIZE && g_cfg.max_renderbuffer_size > 0 && *data > g_cfg.max_renderbuffer_size) {
-        *data = g_cfg.max_renderbuffer_size;
-    } else if (pname == GL_MAX_CUBE_MAP_TEXTURE_SIZE && g_cfg.max_cube_map_texture_size > 0 && *data > g_cfg.max_cube_map_texture_size) {
-        *data = g_cfg.max_cube_map_texture_size;
-    } else if (pname == GL_MAX_VIEWPORT_DIMS && g_cfg.max_viewport_dim > 0) {
+    if (pname == GL_MAX_TEXTURE_SIZE && g_cfg.max_texture_size > 0 && *data > g_cfg.max_texture_size) *data = g_cfg.max_texture_size;
+    else if (pname == GL_MAX_RENDERBUFFER_SIZE && g_cfg.max_renderbuffer_size > 0 && *data > g_cfg.max_renderbuffer_size) *data = g_cfg.max_renderbuffer_size;
+    else if (pname == GL_MAX_CUBE_MAP_TEXTURE_SIZE && g_cfg.max_cube_map_texture_size > 0 && *data > g_cfg.max_cube_map_texture_size) *data = g_cfg.max_cube_map_texture_size;
+    else if (pname == GL_MAX_VIEWPORT_DIMS && g_cfg.max_viewport_dim > 0) {
         if (data[0] > g_cfg.max_viewport_dim) data[0] = g_cfg.max_viewport_dim;
         if (data[1] > g_cfg.max_viewport_dim) data[1] = g_cfg.max_viewport_dim;
-    } else if (pname == GL_MAX_VERTEX_ATTRIBS && g_cfg.max_vertex_attribs > 0 && *data > g_cfg.max_vertex_attribs) {
-        *data = g_cfg.max_vertex_attribs;
-    } else if (pname == GL_MAX_TEXTURE_IMAGE_UNITS && g_cfg.max_texture_image_units > 0 && *data > g_cfg.max_texture_image_units) {
-        *data = g_cfg.max_texture_image_units;
-    } else if (pname == GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS && g_cfg.max_combined_texture_image_units > 0 && *data > g_cfg.max_combined_texture_image_units) {
-        *data = g_cfg.max_combined_texture_image_units;
+    } else if (pname == GL_MAX_VERTEX_ATTRIBS && g_cfg.max_vertex_attribs > 0 && *data > g_cfg.max_vertex_attribs) *data = g_cfg.max_vertex_attribs;
+    else if (pname == GL_MAX_TEXTURE_IMAGE_UNITS && g_cfg.max_texture_image_units > 0 && *data > g_cfg.max_texture_image_units) *data = g_cfg.max_texture_image_units;
+    else if (pname == GL_MAX_VERTEX_TEXTURE_IMAGE_UNITS && g_cfg.max_vertex_texture_image_units > 0 && *data > g_cfg.max_vertex_texture_image_units) *data = g_cfg.max_vertex_texture_image_units;
+    else if (pname == GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS && g_cfg.max_combined_texture_image_units > 0 && *data > g_cfg.max_combined_texture_image_units) *data = g_cfg.max_combined_texture_image_units;
+    else if (pname == GL_MAX_VERTEX_UNIFORM_VECTORS && g_cfg.max_vertex_uniform_vectors > 0 && *data > g_cfg.max_vertex_uniform_vectors) *data = g_cfg.max_vertex_uniform_vectors;
+    else if (pname == GL_MAX_FRAGMENT_UNIFORM_VECTORS && g_cfg.max_fragment_uniform_vectors > 0 && *data > g_cfg.max_fragment_uniform_vectors) *data = g_cfg.max_fragment_uniform_vectors;
+    else if (pname == GL_MAX_VARYING_VECTORS && g_cfg.max_varying_vectors > 0 && *data > g_cfg.max_varying_vectors) *data = g_cfg.max_varying_vectors;
+}
+
+static void hooked_glGetFloatv(unsigned int pname, float* data) {
+    if (real_glGetFloatv) real_glGetFloatv(pname, data);
+    if (!data) return;
+    reload_cfg_if_needed();
+    if (pname == GL_ALIASED_POINT_SIZE_RANGE && g_cfg.max_point_size > 0.0f && data[1] > g_cfg.max_point_size) {
+        data[1] = g_cfg.max_point_size;
     }
 }
 
@@ -192,7 +224,6 @@ static void hooked_glReadPixels(int x, int y, int width, int height, unsigned in
     int bpp = (format == GL_RGBA) ? 4 : 3;
     unsigned char* p = (unsigned char*)pixels;
     size_t total = (size_t)width * (size_t)height;
-    // Deterministic 1-LSB micro-perturbation on non-flat pixels keyed by (seed, x, y)
     for (size_t i = 0; i < total; i++) {
         size_t off = i * (size_t)bpp;
         unsigned char r = p[off], g = p[off + 1], b = p[off + 2];
@@ -217,6 +248,11 @@ void glGetIntegerv(unsigned int pname, int* data) {
     hooked_glGetIntegerv(pname, data);
 }
 
+void glGetFloatv(unsigned int pname, float* data) {
+    if (!real_glGetFloatv) real_glGetFloatv = (glGetFloatv_fn)dlsym(RTLD_NEXT, "glGetFloatv");
+    hooked_glGetFloatv(pname, data);
+}
+
 void glReadPixels(int x, int y, int width, int height, unsigned int format, unsigned int type, void* pixels) {
     if (!real_glReadPixels) real_glReadPixels = (glReadPixels_fn)dlsym(RTLD_NEXT, "glReadPixels");
     hooked_glReadPixels(x, y, width, height, format, type, pixels);
@@ -225,18 +261,10 @@ void glReadPixels(int x, int y, int width, int height, unsigned int format, unsi
 static void* wrap_proc(getproc_fn orig, const char* procname) {
     void* res = orig ? orig(procname) : NULL;
     if (!procname || !res) return res;
-    if (strcmp(procname, "glGetString") == 0) {
-        real_glGetString = (glGetString_fn)res;
-        return (void*)hooked_glGetString;
-    }
-    if (strcmp(procname, "glGetIntegerv") == 0) {
-        real_glGetIntegerv = (glGetIntegerv_fn)res;
-        return (void*)hooked_glGetIntegerv;
-    }
-    if (strcmp(procname, "glReadPixels") == 0) {
-        real_glReadPixels = (glReadPixels_fn)res;
-        return (void*)hooked_glReadPixels;
-    }
+    if (strcmp(procname, "glGetString") == 0) { real_glGetString = (glGetString_fn)res; return (void*)hooked_glGetString; }
+    if (strcmp(procname, "glGetIntegerv") == 0) { real_glGetIntegerv = (glGetIntegerv_fn)res; return (void*)hooked_glGetIntegerv; }
+    if (strcmp(procname, "glGetFloatv") == 0) { real_glGetFloatv = (glGetFloatv_fn)res; return (void*)hooked_glGetFloatv; }
+    if (strcmp(procname, "glReadPixels") == 0) { real_glReadPixels = (glReadPixels_fn)res; return (void*)hooked_glReadPixels; }
     return res;
 }
 
@@ -268,6 +296,7 @@ void* dlsym(void* handle, const char* symbol) {
     if (strcmp(symbol, "eglGetProcAddress") == 0) { real_eglGetProcAddress = (getproc_fn)res; return (void*)hooked_eglGetProcAddress; }
     if (strcmp(symbol, "glGetString") == 0) { real_glGetString = (glGetString_fn)res; return (void*)hooked_glGetString; }
     if (strcmp(symbol, "glGetIntegerv") == 0) { real_glGetIntegerv = (glGetIntegerv_fn)res; return (void*)hooked_glGetIntegerv; }
+    if (strcmp(symbol, "glGetFloatv") == 0) { real_glGetFloatv = (glGetFloatv_fn)res; return (void*)hooked_glGetFloatv; }
     if (strcmp(symbol, "glReadPixels") == 0) { real_glReadPixels = (glReadPixels_fn)res; return (void*)hooked_glReadPixels; }
     return res;
 }

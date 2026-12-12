@@ -1,0 +1,62 @@
+#!/bin/bash
+export CHROME_WRAPPER="$(readlink -f "$0")"
+HERE="$(dirname "$CHROME_WRAPPER")"
+
+xdg_app_dir="${XDG_DATA_HOME:-$HOME/.local/share/applications}"
+mkdir -p "$xdg_app_dir"
+[ -f "$xdg_app_dir/mimeapps.list" ] || touch "$xdg_app_dir/mimeapps.list"
+
+export CHROME_VERSION_EXTRA="stable"
+export GNOME_DISABLE_CRASH_DIALOG=SET_BY_GOOGLE_CHROME
+
+# VoidChrome Auto-GPU: zero-friction hardware/virtual-display GPU allocation & per-display profile
+VOIDGPU_EXTRA_ARGS=()
+_vg_disp="${WAYLAND_DISPLAY:-${DISPLAY:-}}"
+_vg_safe="$(printf '%s' "$_vg_disp" | tr -cd 'a-zA-Z0-9_-')"
+[ -z "$_vg_safe" ] && _vg_safe="default"
+_vg_cfg="${VOIDGPU_CONFIG:-/run/user/$(id -u)/voidchrome-gpu/${_vg_safe}.env}"
+_vg_is_virtual=0
+if [ -n "$WAYLAND_DISPLAY" ] && [[ "$WAYLAND_DISPLAY" == vc-* || "$WAYLAND_DISPLAY" == voidchrome-* ]]; then
+    _vg_is_virtual=1
+elif [ -n "$DISPLAY" ] && [ "$DISPLAY" != ":0" ] && [ "$DISPLAY" != ":0.0" ]; then
+    _vg_is_virtual=1
+fi
+
+if [ -f "$HERE/libvoidgpu.so" ] && { [ "$_vg_is_virtual" = "1" ] || [ -f "$_vg_cfg" ] || [ -n "${VOIDGPU_PROFILE:-}" ] || [ -n "${VOIDGPU_BRAND:-}" ] || [ -n "${VOIDGPU_CUSTOM_VENDOR:-}" ]; }; then
+    if [ ! -f "$_vg_cfg" ] && command -v voidgpu >/dev/null 2>&1; then
+        _vg_args=("assign" "$_vg_disp")
+        [ -n "${VOIDGPU_PROFILE:-}" ] && _vg_args+=("--profile" "$VOIDGPU_PROFILE")
+        [ -n "${VOIDGPU_BRAND:-}" ] && _vg_args+=("--brand" "$VOIDGPU_BRAND")
+        [ -n "${VOIDGPU_TIER:-}" ] && _vg_args+=("--tier" "$VOIDGPU_TIER")
+        [ -n "${VOIDGPU_SEED:-}" ] && _vg_args+=("--seed" "$VOIDGPU_SEED")
+        if [ -n "${VOIDGPU_CUSTOM_VENDOR:-}" ] && [ -n "${VOIDGPU_CUSTOM_RENDERER:-}" ]; then
+            _vg_args+=("--custom" "$VOIDGPU_CUSTOM_VENDOR" "$VOIDGPU_CUSTOM_RENDERER")
+        else
+            _vg_args+=("--random")
+        fi
+        voidgpu "${_vg_args[@]}" >/dev/null 2>&1 || true
+    fi
+    export VOIDGPU_CONFIG="$_vg_cfg"
+    case ":${LD_PRELOAD:-}:" in
+        *":$HERE/libvoidgpu.so:"*) ;;
+        *) export LD_PRELOAD="${HERE}/libvoidgpu.so${LD_PRELOAD:+:$LD_PRELOAD}" ;;
+    esac
+    # Auto-select ANGLE backend if caller did not explicitly pass --use-angle
+    _has_angle=0
+    for _a in "$@"; do
+        case "$_a" in --use-angle=*|--use-gl=*) _has_angle=1 ;; esac
+    done
+    if [ "$_has_angle" = "0" ] && [ "$_vg_is_virtual" = "1" ]; then
+        if [ -n "$DISPLAY" ] && command -v xdpyinfo >/dev/null 2>&1 && ! xdpyinfo -display "$DISPLAY" 2>/dev/null | grep -q "DRI3"; then
+            VOIDGPU_EXTRA_ARGS+=(--use-gl=angle --use-angle=gl --ignore-gpu-blocklist)
+        else
+            VOIDGPU_EXTRA_ARGS+=(--use-gl=angle --use-angle=gl-egl --ignore-gpu-blocklist)
+        fi
+    fi
+fi
+
+exec < /dev/null
+exec > >(exec cat)
+exec 2> >(exec cat >&2)
+
+exec -a "$0" "$HERE/chrome" "${VOIDGPU_EXTRA_ARGS[@]}" "$@"

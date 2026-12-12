@@ -92,7 +92,12 @@ def write_display_profile(disp: str, prof: dict, seed: int | None = None) -> tup
         f"MAX_CUBE_MAP_TEXTURE_SIZE={prof.get('max_cube_map_texture_size', 16384)}",
         f"MAX_VERTEX_ATTRIBS={prof.get('max_vertex_attribs', 16)}",
         f"MAX_TEXTURE_IMAGE_UNITS={prof.get('max_texture_image_units', 32)}",
+        f"MAX_VERTEX_TEXTURE_IMAGE_UNITS={prof.get('max_vertex_texture_image_units', 32)}",
         f"MAX_COMBINED_TEXTURE_IMAGE_UNITS={prof.get('max_combined_texture_image_units', 192)}",
+        f"MAX_VERTEX_UNIFORM_VECTORS={prof.get('max_vertex_uniform_vectors', 4096)}",
+        f"MAX_FRAGMENT_UNIFORM_VECTORS={prof.get('max_fragment_uniform_vectors', 4096)}",
+        f"MAX_VARYING_VECTORS={prof.get('max_varying_vectors', 31)}",
+        f"MAX_POINT_SIZE={prof.get('max_point_size', 2047)}",
     ]
     p.write_text("\n".join(lines) + "\n")
     return p, seed
@@ -100,17 +105,49 @@ def write_display_profile(disp: str, prof: dict, seed: int | None = None) -> tup
 
 def respawn_gpu_for_display(disp: str) -> list[int]:
     killed = []
+    pid_file = Path(f"{cfg_path(disp)}.pid")
+    if pid_file.exists():
+        try:
+            pid = int(pid_file.read_text().strip())
+            cmd = Path(f"/proc/{pid}/cmdline").read_bytes().decode("utf-8", "ignore")
+            if "--type=gpu-process" in cmd:
+                os.kill(pid, signal.SIGTERM)
+                killed.append(pid)
+                return killed
+        except Exception:
+            pass
     want_cfg = f"VOIDGPU_CONFIG={cfg_path(disp)}"
     want_disp = f"DISPLAY={disp}"
     want_wl = f"WAYLAND_DISPLAY={disp}"
-    for env_file in glob.glob("/proc/[0-9]*/environ"):
-        pid = int(env_file.split("/")[2])
+    targets = {want_disp, want_wl, want_cfg}
+    for cm in glob.glob("/proc/[0-9]*/cmdline"):
+        pid = int(cm.split("/")[2])
         try:
-            cmd = Path(f"/proc/{pid}/cmdline").read_bytes().decode("utf-8", "ignore")
+            cmd = Path(cm).read_bytes().decode("utf-8", "ignore")
             if "--type=gpu-process" not in cmd:
                 continue
-            env_raw = Path(env_file).read_bytes().decode("utf-8", "ignore").split("\x00")
-            if want_disp in env_raw or want_wl in env_raw or want_cfg in env_raw:
+            envs = set()
+            cur = pid
+            for _ in range(4):
+                if cur <= 1:
+                    break
+                try:
+                    envs |= set(Path(f"/proc/{cur}/environ").read_bytes().decode("utf-8", "ignore").split("\x00"))
+                    if envs & targets:
+                        break
+                except Exception:
+                    pass
+                try:
+                    st = Path(f"/proc/{cur}/status").read_text(errors="ignore")
+                    nxt = 0
+                    for line in st.splitlines():
+                        if line.startswith("PPid:"):
+                            nxt = int(line.split()[1])
+                            break
+                    cur = nxt
+                except Exception:
+                    break
+            if envs & targets:
                 os.kill(pid, signal.SIGTERM)
                 killed.append(pid)
         except Exception:

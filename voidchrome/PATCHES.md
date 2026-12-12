@@ -186,8 +186,12 @@
 | 182 | update5.json | 0x61b3950 | 4 | GUNCELLEME: CrxUpdateService::Start bosaltilir -> bilesen guncelleme zamanlayicisi hic kurulmaz; ilk/sonraki guncelleme denemesi yapilmaz, Omaha ("service/update2") istegi gonderilmez. Chromium'un kendi "update_checks_disabled_" erken-donus yoluyla ayni davranis. | update5 |
 | 183 | update6.json | 0xa504b30 | 4 | GUNCELLEME: ExtensionDownloader::CreateManifestLoader bosaltilir -> Omaha ("service/update2/crx") guncelleme kontrolu istegi HIC GONDERILMEZ; eklenti manifesti cekilmez. | update6 |
 | 184 | update6.json | 0xa509d30 | 4 | GUNCELLEME: ExtensionDownloader::StartExtensionLoader bosaltilir -> guncelleme icin CRX dosyasi (crx/blobs/...) INDIRILMEZ. | update6 |
+| 185 | stealth.json | 0x2801990 | 1 | STEALTH: switches::kEnableAutomation ("enable-automation" -> "xnable-automation") -> 14 cagiranda --enable-automation bayragi sessizce yutulur (navigator.webdriver=false, infobar yok). | stealth |
+| 186 | stealth.json | 0x30d6334 | 1 | STEALTH: "AutomationControlled" -> "XutomationControlled" -> --enable-blink-features=AutomationControlled sinyali kapatilir. | stealth |
+| 187 | stealth.json | 0x94ba371 | 5 | STEALTH: v8_inspector::descriptionForError icinde getPropertyWithoutSideEffects("stack") cagrisi atlanir (xor %eax,%eax) -> Runtime.enable aktifken Error.prepareStackTrace tetiklenmez. | stealth |
+| 188 | stealth.json | 0x41db96a | 7 | STEALTH: V8ConsoleMessage::reportToFrontend icinde generatePreview=0 (xor %r8d,%r8d) -> console.log/debug/dir(new Error()) uzerinden CDP preview/prepareStackTrace sizintisi tamamen kapanir. | stealth |
 
-Toplam: **184 patch**, 39 kategori.
+Toplam: **188 patch**, 40 kategori.
 
 ## Kategoriler
 - **channel** (5): KONTROL KANALI
@@ -223,6 +227,7 @@ Toplam: **184 patch**, 39 kategori.
 - **security7** (1): GUVENLIK
 - **security8** (1): GUVENLIK
 - **security9** (2): GUVENLIK
+- **stealth** (4): STEALTH — bayrak yutma (--enable-automation / AutomationControlled) + V8 Inspector Error.prepareStackTrace CDP sizinti kapatma
 - **update** (4): GUNCELLEME
 - **update2** (2): GUNCELLEME
 - **update3** (1): GUNCELLEME

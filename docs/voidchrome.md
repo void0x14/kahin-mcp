@@ -9,8 +9,9 @@ istemcisi (`vc`) bu repoda [`voidchrome/`](../voidchrome/) altında tutulur.
 
 | Bileşen | Yol | Görev |
 |---|---|---|
-| **In-place binary yamaları (188 adet)** | [`voidchrome/patches/`](../voidchrome/patches/) | Bayraksız `127.0.0.1:9222` CDP + `DevToolsActivePort`, sandbox iptali, sertifika/SafeBrowsing/CRX imza bypass, otomatik güncelleme kapatma, `Void0x14 OS X` rebrand, `stealth.json` (bayrak yutma + V8 `Error.prepareStackTrace` CDP gizleme). |
-| **Yama protokolü & envanteri** | [`voidchrome/PATCH_PROTOCOL.md`](../voidchrome/PATCH_PROTOCOL.md), [`voidchrome/PATCHES.md`](../voidchrome/PATCHES.md) | Eşit-uzunluklu in-place yama kuralları, ELF haritası ve 188 yamanın VA/offset dökümü. |
+| **In-place binary yamaları (190 adet)** | [`voidchrome/patches/`](../voidchrome/patches/) | Bayraksız `127.0.0.1:9222` CDP + `DevToolsActivePort`, sandbox iptali, sertifika/SafeBrowsing/CRX imza bypass, otomatik güncelleme kapatma, `Void0x14 OS X` rebrand, `stealth.json` (bayrak yutma + V8 `Error` `stack`/`name`/`message`/preview CDP gizleme). |
+| **Canlı Hot-Patcher (0 yeniden başlatma)** | [`voidchrome/hotpatch.py`](../voidchrome/hotpatch.py) | Hem diskteki `/opt/google/chrome/chrome` ikilisini hem açık tüm Chrome süreçlerinin belleğini (`/proc/<pid>/mem` + `SIGSTOP`/`SIGCONT`) kapatıp açmadan `apply` / `revert` / `status` ile günceller. |
+| **Yama protokolü & envanteri** | [`voidchrome/PATCH_PROTOCOL.md`](../voidchrome/PATCH_PROTOCOL.md), [`voidchrome/PATCHES.md`](../voidchrome/PATCHES.md) | Eşit-uzunluklu in-place yama kuralları, ELF haritası ve 190 yamanın VA/offset dökümü. |
 | **Kahin `external` motoru** | [`kahin/the_twins/external.py`](../kahin/the_twins/external.py) | Dışarıda çalışan tarayıcının `127.0.0.1:9222` CDP ucuna doğrudan bağlanır; çocuk süreç başlatmaz, profil/fingerprint üretmez, `kahin_browser_stop` tarayıcıyı kapatmaz. |
 | **Sayfa durum/sinyal katmanı** | [`kahin/page_state.py`](../kahin/page_state.py) | `external` ve `mirage` arasında ortak sayfa durum modeli. |
 | **`vc` (C CDP istemcisi)** | [`voidchrome/agent/vc.c`](../voidchrome/agent/vc.c) | Kahin/Python/Node olmadan doğrudan `127.0.0.1:9222` ile konuşan tek-dosya statik C istemcisi. |
@@ -18,10 +19,11 @@ istemcisi (`vc`) bu repoda [`voidchrome/`](../voidchrome/) altında tutulur.
 ## Hızlı Kullanım
 
 ```bash
-# 1) Yamaları doğrula ve uygula
+# 1) Yamaları doğrula ve kapatıp açmadan canlı uygula / geri al
 cd voidchrome
-node analysis/verify_patch.js patches/security10.json
-bash apply_to_main.sh
+sudo python3 hotpatch.py apply stealth.json     # disk + tüm açık Chrome süreçleri
+sudo python3 hotpatch.py revert stealth.json    # disk + tüm açık Chrome süreçlerinden geri al
+sudo python3 hotpatch.py status all             # 190 yama disk + canlı PID durumu
 
 # 2) Kahin ile bağlan (bayraksız çalışan VoidChrome'a)
 # kahin_browser_start(mode="ağırbaş", engine="external")
@@ -36,7 +38,7 @@ gcc -O2 -std=c11 -Wall -Wextra -static -o voidchrome/agent/vc voidchrome/agent/v
 ## Kritik Sabitler & Düzeltmeler
 
 - **`security10.json` (`0x5315d40`, 5 bayt `c6 47 20 01 c3`)**: `BrowserURLLoaderThrottle::WillStartRequest` içinde `skip_checks_` (`0x20(%rdi) = 1`) set edilerek dönülür. Aksi halde `url_checker_` (`0x158`) `NULL` kalır ve indirme sırasında `WillProcessResponse` (`0xa58d857`) `SIGSEGV` üretir.
-- **`stealth.json` (4 yama, 14 bayt)**: `--enable-automation` (`0x2801990`) ve `AutomationControlled` (`0x30d6334`) bayraklarını sessizce yutar (`navigator.webdriver=false`); `v8_inspector::descriptionForError` (`0x94ba371`) + `V8ConsoleMessage::reportToFrontend` (`0x41db96a`, `generatePreview=0`) üzerinden `Runtime.enable` aktifken `Error.prepareStackTrace` CDP dedektörünü kökten kapatır.
+- **`stealth.json` (6 yama, 24 bayt)**: `--enable-automation` (`0x2801990`) ve `AutomationControlled` (`0x30d6334`) bayraklarını sessizce yutar (`navigator.webdriver=false`); `v8_inspector::descriptionForError` (`0x94ba250` `name`, `0x94ba371` `stack`, `0x94ba4d8` `message`) + `V8ConsoleMessage::reportToFrontend` (`0x41db96a`, `generatePreview=0`) üzerinden `Runtime.enable` aktifken `bot-detector.rebrowser.net` `18/18 🟢` geçer.
 - **İzole test zorunluluğu**: Doğrulama ve regresyon betikleri (`voidchrome/analysis/`) yalnızca `Xvfb :99` üzerinde ve `*/voidchrome/*` ikili yoluna filtrelenmiş süreç temizliğiyle çalışır; sistemdeki `/opt/google/chrome` oturumlarına dokunmaz.
 
 ## İleri Aşama Vizyonu (Kahin Birleşik Tarayıcı Katmanı)

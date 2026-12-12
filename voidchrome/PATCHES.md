@@ -190,8 +190,10 @@
 | 186 | stealth.json | 0x30d6334 | 1 | STEALTH: "AutomationControlled" -> "XutomationControlled" -> --enable-blink-features=AutomationControlled sinyali kapatilir. | stealth |
 | 187 | stealth.json | 0x94ba371 | 5 | STEALTH: v8_inspector::descriptionForError icinde getPropertyWithoutSideEffects("stack") cagrisi atlanir (xor %eax,%eax) -> Runtime.enable aktifken Error.prepareStackTrace tetiklenmez. | stealth |
 | 188 | stealth.json | 0x41db96a | 7 | STEALTH: V8ConsoleMessage::reportToFrontend icinde generatePreview=0 (xor %r8d,%r8d) -> console.log/debug/dir(new Error()) uzerinden CDP preview/prepareStackTrace sizintisi tamamen kapanir. | stealth |
+| 189 | stealth.json | 0x94ba250 | 5 | STEALTH: v8_inspector::descriptionForError icinde getPropertyWithoutSideEffects(err, "name") atlanir (xor %eax,%eax) -> Rebrowser runtimeEnableLeak nameGetterCount=0. | stealth |
+| 190 | stealth.json | 0x94ba4d8 | 5 | STEALTH: v8_inspector::descriptionForError icinde getPropertyWithoutSideEffects(err, "message") atlanir (xor %eax,%eax) -> Error.message getter tuzagi tetiklenmez. | stealth |
 
-Toplam: **188 patch**, 40 kategori.
+Toplam: **190 patch**, 40 kategori.
 
 ## Kategoriler
 - **channel** (5): KONTROL KANALI
@@ -227,7 +229,7 @@ Toplam: **188 patch**, 40 kategori.
 - **security7** (1): GUVENLIK
 - **security8** (1): GUVENLIK
 - **security9** (2): GUVENLIK
-- **stealth** (4): STEALTH — bayrak yutma (--enable-automation / AutomationControlled) + V8 Inspector Error.prepareStackTrace CDP sizinti kapatma
+- **stealth** (6): STEALTH — bayrak yutma (--enable-automation / AutomationControlled) + V8 Inspector Error.prepareStackTrace / name / message / preview CDP sizinti kapatma
 - **update** (4): GUNCELLEME
 - **update2** (2): GUNCELLEME
 - **update3** (1): GUNCELLEME

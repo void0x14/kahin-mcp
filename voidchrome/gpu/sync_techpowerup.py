@@ -117,11 +117,11 @@ def format_renderer_and_limits(brand: str, name: str, chip: str, arch: str, gl_v
         full = clean_name if clean_name.lower().startswith(("amd", "ati")) else f"{b} {clean_name}"
         chip_tag = slugify(chip_clean).replace("-", "") if chip_clean else "gpu"
         if any(k in al for k in ("rdna", "gcn", "cdna")):
-            drv = f"radeonsi {chip_tag} ACO" if gl_ver >= 4.5 else f"radeonsi {chip_tag} LLVM"
-            max_tex, unif, vary, pts = 16384, 4096, 32, 2048
+            drv = f"radeonsi, {chip_tag}, LLVM 19.1.7, DRM 3.59, 6.12.0"
+            max_tex, unif, vary, pts = 16384, 4096, 31, 2047
         elif "terascale" in al:
-            drv = f"r600 {chip_tag}"
-            max_tex, unif, vary, pts = 16384, 1024, 32, 256
+            drv = f"r600, {chip_tag}"
+            max_tex, unif, vary, pts = 16384, 1024, 31, 256
         else:
             drv = chip_tag
             max_tex, unif, vary, pts = 4096, 256, 15, 64

@@ -1,6 +1,6 @@
 {
  "surum": "150.0.7871.114",
- "notlar": "Izole lacivert Chrome acilmasini kod seviyesinde devre disi birakir (--user-data-dir, CHROME_USER_DATA_DIR, CHROME_CONFIG_HOME, XDG_CONFIG_HOME, HOME env var'larinin tamami yoksayilir; hata basmadan dogrudan kullanicinin ~/.config/google-chrome oturumu acilir).",
+ "notlar": "Izole lacivert Chrome ve olmayan uydurma alt profil acilmasini kod seviyesinde devre disi birakir (--user-data-dir, CHROME_USER_DATA_DIR, CHROME_CONFIG_HOME, XDG_CONFIG_HOME, HOME env var'larinin tamami yoksayilir; mevcut olmayan --profile-directory=X daima yoksayilip hata basmadan dogrudan kullanicinin aktif profili acilir; mevcut profiller ve Chrome UI Add dugmesi bozulmaz).",
  "patches": [
   {
    "offset": 84651181,
@@ -41,6 +41,22 @@
    "original": "554889",
    "replacement": "31c0c3",
    "neden": "HasCustomUserDataDir(): daima false dondurur."
+  },
+  {
+   "offset": 105213410,
+   "offset_hex": "0x6456de2",
+   "va": "0x6457de2",
+   "original": "0f844ffcffff",
+   "replacement": "909090909090",
+   "neden": "StartupBrowserCreator/GetStartupProfilePath: ignore-profile-directory-if-not-exists kontrolu daima aktif; olmayan --profile-directory=X sessizce yoksayilir ve kullanicinin aktif profili acilir."
+  },
+  {
+   "offset": 105568105,
+   "offset_hex": "0x64ad769",
+   "va": "0x64ae769",
+   "original": "0f855a080000",
+   "replacement": "e95b08000090",
+   "neden": "ChromeBrowserMainParts::PreMainMessageLoopRunImpl: ignore-profile-directory-if-not-exists kontrolu daima aktif; soguk acilista olmayan --profile-directory=X sessizce yoksayilir."
   }
  ]
 }

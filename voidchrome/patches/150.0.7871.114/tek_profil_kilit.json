@@ -1,0 +1,46 @@
+{
+ "surum": "150.0.7871.114",
+ "notlar": "Izole lacivert Chrome acilmasini kod seviyesinde devre disi birakir (--user-data-dir, CHROME_USER_DATA_DIR, CHROME_CONFIG_HOME, XDG_CONFIG_HOME, HOME env var'larinin tamami yoksayilir; hata basmadan dogrudan kullanicinin ~/.config/google-chrome oturumu acilir).",
+ "patches": [
+  {
+   "offset": 84651181,
+   "offset_hex": "0x50bacad",
+   "va": "0x50bbcad",
+   "original": "480fbe45b7",
+   "replacement": "eb45909090",
+   "neden": "ChromeMainDelegate::InitializeUserDataDir: --user-data-dir ve CHROME_USER_DATA_DIR atlanir, dogrudan PathService::Get(DIR_USER_DATA) kullanilir."
+  },
+  {
+   "offset": 86438032,
+   "offset_hex": "0x526f090",
+   "va": "0x5270090",
+   "original": "554889e54157415641554154534881eca80000004989febf08000000e86f8b68fe4889c3488d051d84e20a4889030f57c00f298560ffffff48c78570ffffff000000004c8d7da0410f294710410f2907488d15a67dabfcb9120000004c89ff4889dee809e467ff41807f18010f8496010000488d15579c2ffd4c8d05609c2ffd4c8d7dc0b90f0000004c89ff4889dee82c12c400488dbd60ffffff4c89fee82d0a000041807f170078740f",
+   "replacement": "554889e5534881ec280200004889fbe83c1ee00a89c7e8251ee00a4885c07468488b70204885f6745ffc488dbde0fdffffb9e00100008a0684c0740c880748ffc648ffc7ffc975ee488d3545000000b917000000f3a40f57c00f2945e048c745f000000000488d7de0488db5e0fdffffe89b553eff4889df488d75e0e84f0a0000b801000000eb0231c04881c4280200005b5dc32f2e636f6e6669672f676f6f676c652d6368726f6d6500",
+   "neden": "chrome::GetDefaultUserDataDirectory: CHROME_CONFIG_HOME, XDG_CONFIG_HOME ve HOME env var'lari yoksayilir; daima getpwuid(getuid())->pw_dir + '/.config/google-chrome' dondurulur."
+  },
+  {
+   "offset": 89432204,
+   "offset_hex": "0x554a08c",
+   "va": "0x554b08c",
+   "original": "752e",
+   "replacement": "9090",
+   "neden": "os_crypt/keyring: CHROME_USER_DATA_DIR env kontrolu yoksayilir."
+  },
+  {
+   "offset": 89432231,
+   "offset_hex": "0x554a0a7",
+   "va": "0x554b0a7",
+   "original": "7513",
+   "replacement": "9090",
+   "neden": "os_crypt/keyring: --user-data-dir switch kontrolu yoksayilir."
+  },
+  {
+   "offset": 161261984,
+   "offset_hex": "0x99ca9a0",
+   "va": "0x99cb9a0",
+   "original": "554889",
+   "replacement": "31c0c3",
+   "neden": "HasCustomUserDataDir(): daima false dondurur."
+  }
+ ]
+}

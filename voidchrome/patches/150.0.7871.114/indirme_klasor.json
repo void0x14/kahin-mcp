@@ -1,0 +1,42 @@
+{
+ "surum": "150.0.7871.114",
+ "notlar": "CDP Browser.setDownloadBehavior (Playwright/Kahin) DevToolsDownloadManagerDelegate'i devraldiginda bos no-op (ret) olan ShowDownloadInShell ve OpenDownload cagrilarini gercek proxy ChromeDownloadManagerDelegate'e yonlendirir.",
+ "patches": [
+  {
+   "offset": 145941072,
+   "offset_hex": "0x8b2e250",
+   "va": "0x8b2f250",
+   "original": "554889e5488bbf100100004885ff7425488b07488d0d560984074829c148c1c9044883f90f7710ba018000000fa3ca73065dff60705dc3670fb94002",
+   "replacement": "554889e5488bbf100100004885ff7422488b07488d0d660884074839c8750f488b4f104885c9740a4889cf488b075dff60705dc39090909090909090",
+   "why": "DownloadManagerImpl::OpenDownload (DownloadManager*): DevToolsDownloadManagerDelegate aktifken proxy ChromeDownloadManagerDelegate::OpenDownload'a yonlendirir.",
+   "confidence": "measured"
+  },
+  {
+   "offset": 145941136,
+   "offset_hex": "0x8b2e290",
+   "va": "0x8b2f290",
+   "original": "554889e5488bbfb80000004885ff7425488b07488d0d160984074829c148c1c9044883f90f7710ba018000000fa3ca73065dff60705dc3670fb94002",
+   "replacement": "554889e5488bbfb80000004885ff7422488b07488d0d260884074839c8750f488b4f104885c9740a4889cf488b075dff60705dc39090909090909090",
+   "why": "DownloadManagerImpl::OpenDownload (DownloadItemImplDelegate* thunk): DevToolsDownloadManagerDelegate aktifken proxy ChromeDownloadManagerDelegate::OpenDownload'a yonlendirir.",
+   "confidence": "measured"
+  },
+  {
+   "offset": 145941200,
+   "offset_hex": "0x8b2e2d0",
+   "va": "0x8b2f2d0",
+   "original": "554889e5488bbf100100004885ff7425488b07488d0dd60884074829c148c1c9044883f90f7710ba018000000fa3ca73065dff60785dc3670fb94002",
+   "replacement": "554889e5488bbf100100004885ff7422488b07488d0de60784074839c8750f488b4f104885c9740a4889cf488b075dff60785dc39090909090909090",
+   "why": "DownloadManagerImpl::ShowDownloadInShell (DownloadManager*): DevToolsDownloadManagerDelegate aktifken proxy ChromeDownloadManagerDelegate::ShowDownloadInShell'e yonlendirir.",
+   "confidence": "measured"
+  },
+  {
+   "offset": 145941264,
+   "offset_hex": "0x8b2e310",
+   "va": "0x8b2f310",
+   "original": "554889e5488bbfb80000004885ff7425488b07488d0d960884074829c148c1c9044883f90f7710ba018000000fa3ca73065dff60785dc3670fb94002",
+   "replacement": "554889e5488bbfb80000004885ff7422488b07488d0da60784074839c8750f488b4f104885c9740a4889cf488b075dff60785dc39090909090909090",
+   "why": "DownloadManagerImpl::ShowDownloadInShell (DownloadItemImplDelegate* thunk): DevToolsDownloadManagerDelegate aktifken proxy ChromeDownloadManagerDelegate::ShowDownloadInShell'e yonlendirir.",
+   "confidence": "measured"
+  }
+ ]
+}

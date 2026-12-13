@@ -743,11 +743,12 @@ async def proxy_resolve(proxy_url: str, timeout: float = 5.0) -> str:
             "geo": geo,
             "recommended": {
                 "timezone": geo.get("timezone") or None,
-                "locale": geo.get("country_code") or None,
+                "locale": geo.get("locale") or geo.get("country_code") or None,
+                "language_code": geo.get("language_code") or None,
                 "geolocation": {
                     "latitude": geo.get("latitude"),
                     "longitude": geo.get("longitude"),
                 },
             },
-            "hint": "pass proxy=... to kahin_browser_start; set timezone/locale/geolocation with the emulation tools",
+            "hint": "call kahin_proxy_sync(proxy_url=...) to live-apply timezone/locale/geolocation on External Chrome or Mirage",
         }, option=orjson.OPT_INDENT_2).decode()

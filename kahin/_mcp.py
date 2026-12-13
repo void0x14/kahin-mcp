@@ -91,3 +91,18 @@ def usage_documentation() -> str:
 def juggler_ai_native_documentation() -> str:
     """Packaged Mirage/Juggler agent contract available through MCP."""
     return _packaged_doc("juggler-ai-native.md")
+
+
+@mcp.resource("kahin://docs/agents")
+def agents_quickstart() -> str:
+    """Compact AI-agent quickstart, rules, and decision flows (AGENTS.md)."""
+    return _packaged_doc("AGENTS.md")
+
+
+@mcp.resource("kahin://docs/voidchrome-map")
+def voidchrome_binary_map() -> str:
+    """Machine-readable VoidChrome 150 binary patch map (voidchrome/MAP.json)."""
+    path = _REPO_ROOT / "voidchrome" / "MAP.json"
+    if path.is_file():
+        return path.read_text(encoding="utf-8")
+    return _packaged_doc("voidchrome.md")

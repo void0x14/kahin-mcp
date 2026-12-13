@@ -50,6 +50,8 @@ STEALTH_PROBE_JS = r"""
     ((ok) => r("webgl", ok, ok ? "webgl api present" : "webgl api missing"))((() => { try { return typeof WebGLRenderingContext !== "undefined" && typeof document.createElement("canvas").getContext === "function"; } catch (e) { return false; } })()),
     r("audio", typeof (window.AudioContext || window.webkitAudioContext) !== "undefined", "AudioContext present"),
     r("hardware-concurrency", typeof navigator.hardwareConcurrency === "number" && navigator.hardwareConcurrency > 0, navigator.hardwareConcurrency),
+    ((ok) => r("ua-client-hints", ok, navigator.userAgentData ? (navigator.userAgentData.platform || "present") : "unavailable"))(!navigator.userAgentData || (Array.isArray(navigator.userAgentData.brands) && navigator.userAgentData.brands.length > 0 && navigator.userAgentData.brands.every((b) => !/HeadlessChrome/i.test(String(b.brand || ""))))),
+    r("webrtc-surface", typeof window.RTCPeerConnection !== "undefined" || typeof window.webkitRTCPeerConnection !== "undefined", typeof window.RTCPeerConnection),
   ],
 }))((check, passed, detail) => ({check, passed: !!passed, detail: String(detail == null ? "" : detail).slice(0, 200)}))
 """
@@ -156,6 +158,7 @@ def launch_policy(headless: bool = True) -> dict[str, Any]:
         "firefox_user_prefs": {
             "fission.autostart": True,
             "fission.webContentIsolationStrategy": 0,
+            "media.peerconnection.ice.proxy_only_if_behind_proxy": True,
         },
     }
 
@@ -317,34 +320,21 @@ def _redact_proxy(proxy_url: str) -> str:
 
 
 def proxy_env(proxy_url: str) -> dict[str, str]:
-    """Map a single proxy URL to the env variables Camoufox/Firefox respect.
+    """Map a single proxy URL or Botright shorthand to env variables.
 
-    Validates the URL strictly (scheme http/https/socks4/socks5, hostname
-    required, numeric port, no whitespace/control characters) and raises
-    ``ValueError`` otherwise. The message never embeds credentials.
-    ``NO_PROXY`` keeps loopback traffic out of the proxy so local calls
-    (and the sidecar itself) are never routed through it.
+    Accepts both standard URLs (``scheme://[user:pass@]host:port``) and
+    Botright shorthand (``host:port``, ``host:port:user:pass``,
+    ``user:pass:host:port``, ``user:pass@host:port``). Raises ``ValueError``
+    otherwise without embedding credentials.
     """
-    raw = (proxy_url or "").strip()
-    if not raw:
-        raise ValueError("proxy URL must not be empty")
-    if any(ch.isspace() or ord(ch) < 32 for ch in raw):
-        raise ValueError("proxy URL must not contain whitespace or control characters")
-    try:
-        parsed = urlparse(raw)
-        parsed.port  # validates numeric port range
-    except ValueError:
-        raise ValueError("proxy URL has an invalid port") from None
-    if parsed.scheme not in _PROXY_SCHEMES:
-        raise ValueError(
-            f"unsupported proxy scheme {parsed.scheme!r}; use http, https, socks4 or socks5"
-        )
-    if not parsed.hostname:
-        raise ValueError(f"proxy URL is missing a host: {_redact_proxy(raw)!r}")
+    from kahin.botright import parse_proxy_string  # noqa: PLC0415
+
+    parsed = parse_proxy_string(proxy_url)
+    normalized = parsed.url
     return {
-        "HTTPS_PROXY": raw,
-        "HTTP_PROXY": raw,
-        "ALL_PROXY": raw,
+        "HTTPS_PROXY": normalized,
+        "HTTP_PROXY": normalized,
+        "ALL_PROXY": normalized,
         "NO_PROXY": "localhost,127.0.0.1,::1",
     }
 
@@ -376,35 +366,20 @@ _PROXY_BYPASS = ("localhost", "127.0.0.1", "::1")
 
 
 def proxy_juggler_params(proxy_url: str) -> dict[str, Any]:
-    """Map a proxy URL to Juggler ``Browser.setBrowserProxy`` params.
+    """Map a proxy URL or Botright shorthand to Juggler ``Browser.setBrowserProxy`` params."""
+    from kahin.botright import parse_proxy_string  # noqa: PLC0415
 
-    Validates the URL exactly like ``proxy_env`` (identical ``ValueError``
-    messages; credentials never appear in an error) and returns the params
-    the browser-level proxy filter consumes:
-    ``{type, host, port, bypass}`` plus ``username``/``password`` when the
-    URL carries userinfo. SOCKS has no default port, so it is required.
-    """
-    proxy_env(proxy_url)  # same validation contract as proxy_env
-    parsed = urlparse(proxy_url.strip())
-    port = parsed.port
-    if port is None:
-        port = _PROXY_DEFAULT_PORTS.get(parsed.scheme)
-    if port is None or port <= 0:
-        raise ValueError(
-            "socks proxy URL must include a valid port"
-            if parsed.scheme in ("socks4", "socks5")
-            else "proxy URL has an invalid port"
-        )
+    parsed = parse_proxy_string(proxy_url)
     params: dict[str, Any] = {
         "type": _JUGGLER_PROXY_TYPE[parsed.scheme],
-        "host": parsed.hostname,
-        "port": port,
+        "host": parsed.host,
+        "port": parsed.port,
         "bypass": list(_PROXY_BYPASS),
     }
     if parsed.username:
-        params["username"] = unquote(parsed.username)
+        params["username"] = parsed.username
     if parsed.password:
-        params["password"] = unquote(parsed.password)
+        params["password"] = parsed.password
     return params
 
 
@@ -415,22 +390,15 @@ def _bounded_geo_text(value: Any, maximum: int) -> str:
 
 
 def resolve_proxy_geo(proxy_url: str, timeout: float = 5.0) -> dict[str, Any]:
-    """Resolve the proxy's exit IP geo by fetching ipapi.co THROUGH it.
+    """Resolve the proxy's exit IP geo with multi-provider fallback & BCP-47 locale."""
+    from kahin.botright import parse_proxy_string, resolve_ip_and_geo  # noqa: PLC0415
 
-    Returns ``{ip, timezone, country_code, country_name, city, latitude,
-    longitude}`` on success; every failure returns a structured
-    ``{"error", "code": "proxy_resolve_failed", "proxy": <redacted>}``
-    payload. SOCKS proxies need the optional ``socksio`` package
-    (``httpx[socks]``); without it the failure is deterministic and never
-    touches the network. Error text never includes proxy credentials.
-    """
-    redacted = _redact_proxy(proxy_url)
     try:
-        proxy_env(proxy_url)
+        parsed = parse_proxy_string(proxy_url)
     except ValueError as exc:
-        return {"error": str(exc), "code": "proxy_resolve_failed", "proxy": redacted}
-    scheme = urlparse(proxy_url).scheme
-    if scheme in ("socks4", "socks5") and importlib.util.find_spec("socksio") is None:
+        return {"error": str(exc), "code": "proxy_resolve_failed", "proxy": _redact_proxy(proxy_url)}
+    redacted = parsed.redacted
+    if parsed.scheme in ("socks4", "socks5") and importlib.util.find_spec("socksio") is None:
         return {
             "error": (
                 "SOCKS proxy geo resolution requires the optional socksio package "
@@ -440,37 +408,4 @@ def resolve_proxy_geo(proxy_url: str, timeout: float = 5.0) -> dict[str, Any]:
             "capability": "socks_unsupported",
             "proxy": redacted,
         }
-    try:
-        with httpx.Client(proxy=proxy_url, timeout=timeout) as client:
-            response = client.get(_PROXY_GEO_ENDPOINT)
-            response.raise_for_status()
-            if len(response.content) > _PROXY_GEO_MAX_BYTES:
-                return {
-                    "error": "proxy geo resolution returned an oversized payload",
-                    "code": "proxy_resolve_failed",
-                    "proxy": redacted,
-                }
-            payload = response.json()
-    except Exception as exc:  # noqa: BLE001 - structured failure contract
-        return {
-            "error": f"proxy geo resolution failed ({type(exc).__name__})",
-            "code": "proxy_resolve_failed",
-            "proxy": redacted,
-        }
-    if not isinstance(payload, dict):
-        return {
-            "error": "proxy geo resolution returned a non-object payload",
-            "code": "proxy_resolve_failed",
-            "proxy": redacted,
-        }
-    latitude = payload.get("latitude")
-    longitude = payload.get("longitude")
-    return {
-        "ip": _bounded_geo_text(payload.get("ip"), 64),
-        "timezone": _bounded_geo_text(payload.get("timezone"), 128),
-        "country_code": _bounded_geo_text(payload.get("country_code"), 8),
-        "country_name": _bounded_geo_text(payload.get("country_name"), 128),
-        "city": _bounded_geo_text(payload.get("city"), 128),
-        "latitude": latitude if isinstance(latitude, (int, float)) else None,
-        "longitude": longitude if isinstance(longitude, (int, float)) else None,
-    }
+    return resolve_ip_and_geo(parsed.url, timeout=timeout)

@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>VoidChrome 150 &amp; Kahin MCP — İnteraktif Harita</title>
+<style>
+  :root{--bg:#14161a;--panel:#1c1f26;--panel2:#232731;--border:#2f3542;--text:#e6eaf2;--muted:#9aa3b2;--accent:#58a6ff;--green:#3fb950;--amber:#d29922;--red:#f85149;--purple:#a371f7}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  header{display:flex;align-items:center;justify-content:space-between;padding:14px 22px;background:var(--panel);border-bottom:1px solid var(--border);flex-wrap:wrap;gap:12px}
+  h1{margin:0;font-size:17px;letter-spacing:.3px}
+  .badges{display:flex;gap:8px;flex-wrap:wrap}
+  .badge{padding:3px 9px;border-radius:999px;font-size:12px;background:var(--panel2);border:1px solid var(--border);color:var(--muted)}
+  .badge b{color:var(--text)}
+  .badge.ok{border-color:#264f33;color:var(--green)}
+  nav{display:flex;gap:6px;padding:10px 22px;background:#181b20;border-bottom:1px solid var(--border);flex-wrap:wrap}
+  nav button{background:var(--panel2);color:var(--muted);border:1px solid var(--border);padding:7px 14px;border-radius:7px;cursor:pointer;font-weight:600}
+  nav button.active{background:var(--accent);color:#0b1220;border-color:var(--accent)}
+  main{max-width:1280px;margin:0 auto;padding:18px 22px}
+  .tab{display:none}.tab.active{display:block}
+  .grid{display:grid;grid-template-columns:1.55fr 1fr;gap:16px}
+  @media(max-width:920px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:16px}
+  .card h2{margin:0 0 10px;font-size:15px}
+  svg.arch{width:100%;height:auto;background:#101216;border-radius:8px;border:1px solid var(--border)}
+  .node{cursor:pointer;transition:opacity .15s}
+  .node rect{rx:9;ry:9;stroke-width:1.6}
+  .node:hover rect{filter:brightness(1.25)}
+  .node.selected rect{stroke:#fff !important;stroke-width:2.4}
+  .node text{fill:var(--text);font-size:12px;font-weight:600;pointer-events:none}
+  .node text.sub{fill:var(--muted);font-size:10.5px;font-weight:400}
+  .edge{stroke:#4a5568;stroke-width:1.6;fill:none;marker-end:url(#arr)}
+  .edge.hi{stroke:var(--accent);stroke-width:2.2}
+  .kv{margin:8px 0;font-size:13px}
+  .kv b{color:var(--accent)}
+  pre{margin:8px 0 0;padding:10px;background:#0e1014;border:1px solid var(--border);border-radius:7px;overflow:auto;font:12px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;color:#c9d1d9}
+  .controls{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+  input[type=search]{flex:1;min-width:220px;padding:8px 12px;border-radius:7px;border:1px solid var(--border);background:var(--panel2);color:var(--text);font-size:13px}
+  .pill{padding:5px 10px;border-radius:6px;border:1px solid var(--border);background:var(--panel2);color:var(--muted);cursor:pointer;font-size:12px}
+  .pill.active{background:var(--purple);color:#0e0b16;border-color:var(--purple);font-weight:700}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th,td{text-align:left;padding:7px 9px;border-bottom:1px solid var(--border);vertical-align:top}
+  th{color:var(--muted);font-weight:600;background:#181b21}
+  code{background:#232833;padding:1px 5px;border-radius:4px;font-family:ui-monospace,monospace;font-size:12px}
+  .rol-grid{display:grid;grid-template-columns:280px 1fr;gap:14px}
+  @media(max-width:820px){.rol-grid{grid-template-columns:1fr}}
+  .rol-btn{width:100%;text-align:left;padding:10px 12px;margin-bottom:8px;border-radius:8px;border:1px solid var(--border);background:var(--panel2);color:var(--text);cursor:pointer;font-weight:600}
+  .rol-btn.active{border-color:var(--green);background:#1b2c22;color:#b7f5c5}
+  .rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin-top:12px}
+  .rule{padding:10px 12px;border-radius:8px;background:#191d24;border-left:3px solid var(--red);font-size:12.5px}
+</style>
+</head>
+<body>
+<header>
+  <h1>VoidChrome 150 &amp; Kahin MCP — Rölanti Mimari Haritası</h1>
+  <div class="badges" id="statsBadges"></div>
+</header>
+<nav>
+  <button class="active" data-tab="arch">1. İnteraktif Mimari Akış</button>
+  <button data-tab="patches">2. Binary Yamalar (114)</button>
+  <button data-tab="rolanti">3. Rölanti Karar Simülatörü</button>
+  <button data-tab="botright">4. Botright × Kahin Yetenekleri</button>
+</nav>
+<main>
+  <section id="tab-arch" class="tab active">
+    <div class="grid">
+      <div class="card">
+        <h2>Canlı Sistem Akışı (Düğümlere Tıkla)</h2>
+        <svg class="arch" viewBox="0 0 760 390" id="archSvg">
+          <defs>
+            <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#6b7280"/>
+            </marker>
+          </defs>
+          <path class="edge hi" d="M 160 90 L 260 90"/>
+          <path class="edge" d="M 160 110 C 210 110, 210 210, 260 210"/>
+          <path class="edge" d="M 160 125 C 205 125, 205 315, 260 315"/>
+          <path class="edge hi" d="M 450 90 L 540 90"/>
+          <path class="edge hi" d="M 450 210 C 495 210, 495 105, 540 105"/>
+          <path class="edge" d="M 450 225 L 540 225"/>
+          <path class="edge" d="M 450 315 L 540 315"/>
+          <path class="edge" d="M 640 135 L 640 190"/>
+
+          <g class="node selected" data-id="agent" transform="translate(20,55)">
+            <rect width="140" height="80" fill="#1d283a" stroke="#58a6ff"/>
+            <text x="70" y="34" text-anchor="middle">AI Ajan / CLI</text>
+            <text class="sub" x="70" y="54" text-anchor="middle">AGENTS.md (4.5 KB)</text>
+            <text class="sub" x="70" y="69" text-anchor="middle">dynamic-first-guard</text>
+          </g>
+          <g class="node" data-id="external" transform="translate(260,55)">
+            <rect width="190" height="72" fill="#1b2b22" stroke="#3fb950"/>
+            <text x="95" y="29" text-anchor="middle">External Engine (9222)</text>
+            <text class="sub" x="95" y="47" text-anchor="middle">kahin/the_twins/external.py</text>
+            <text class="sub" x="95" y="61" text-anchor="middle">botright_tools.py (11 araç)</text>
+          </g>
+          <g class="node" data-id="hotpatch" transform="translate(260,175)">
+            <rect width="190" height="72" fill="#2d2317" stroke="#d29922"/>
+            <text x="95" y="29" text-anchor="middle">Zero-Restart Hotpatch</text>
+            <text class="sub" x="95" y="47" text-anchor="middle">voidchrome/hotpatch.py</text>
+            <text class="sub" x="95" y="61" text-anchor="middle">Disk + /proc/pid/mem</text>
+          </g>
+          <g class="node" data-id="mirage" transform="translate(260,280)">
+            <rect width="190" height="72" fill="#251d36" stroke="#a371f7"/>
+            <text x="95" y="29" text-anchor="middle">Mirage / Camoufox</text>
+            <text class="sub" x="95" y="47" text-anchor="middle">kahin/the_twins/mirage.py</text>
+            <text class="sub" x="95" y="61" text-anchor="middle">Juggler · Identity · Crawl</text>
+          </g>
+          <g class="node" data-id="chrome" transform="translate(540,48)">
+            <rect width="200" height="86" fill="#242934" stroke="#58a6ff"/>
+            <text x="100" y="28" text-anchor="middle">VoidChrome 150.0.7871.114</text>
+            <text class="sub" x="100" y="47" text-anchor="middle">10 grup · 112 binary yama</text>
+            <text class="sub" x="100" y="62" text-anchor="middle">Tek-Profil Kilit · 0 Sandbox</text>
+            <text class="sub" x="100" y="77" text-anchor="middle">Sabit CDP 127.0.0.1:9222</text>
+          </g>
+          <g class="node" data-id="soda" transform="translate(540,190)">
+            <rect width="200" height="72" fill="#2c1d21" stroke="#f85149"/>
+            <text x="100" y="29" text-anchor="middle">libsoda.so (1.2.12)</text>
+            <text class="sub" x="100" y="47" text-anchor="middle">soda_yetki.json @ 0x2a9fa10</text>
+            <text class="sub" x="100" y="61" text-anchor="middle">Live Captions + Translate</text>
+          </g>
+          <g class="node" data-id="botright" transform="translate(540,280)">
+            <rect width="200" height="72" fill="#17282b" stroke="#39c5cf"/>
+            <text x="100" y="29" text-anchor="middle">Botright Core + Tools</text>
+            <text class="sub" x="100" y="47" text-anchor="middle">Proxy · GeoIP · UA Hints</text>
+            <text class="sub" x="100" y="61" text-anchor="middle">Human* · Cache · ActionLayer</text>
+          </g>
+        </svg>
+        <div class="rules" id="invariantsBox"></div>
+      </div>
+      <div class="card" id="nodeDetail"></div>
+    </div>
+  </section>
+
+  <section id="tab-patches" class="tab">
+    <div class="card">
+      <h2>VoidChrome 150.0.7871.114 — Canlı Yama Gezgini</h2>
+      <div class="controls">
+        <input type="search" id="patchSearch" placeholder="Ara: offset, va, sandbox, soda, profil, 9222..." />
+      </div>
+      <div class="controls" id="groupPills"></div>
+      <div style="overflow:auto;max-height:540px">
+        <table>
+          <thead><tr><th>Grup</th><th>Offset</th><th>VA</th><th>Byte</th><th>Açıklama</th></tr></thead>
+          <tbody id="patchRows"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="tab-rolanti" class="tab">
+    <div class="card">
+      <h2>Rölanti Karar Simülatörü (İş Geldi → Ne Yap?)</h2>
+      <div class="rol-grid">
+        <div id="rolList"></div>
+        <div id="rolDetail" class="card" style="background:#111318"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="tab-botright" class="tab">
+    <div class="card">
+      <h2>Botright → Kahin Entegre Yetenek Matrisi (External VoidChrome + Mirage)</h2>
+      <table>
+        <thead><tr><th>Yetenek</th><th>MCP Aracı / Modül</th><th>Motor Desteği</th><th>Kapsam</th></tr></thead>
+        <tbody id="brRows"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<script>
+const MAP_DATA = /*__VOIDCHROME_MAP_DATA__*/{"schema":"voidchrome-map/v1","chrome_version":"150.0.7871.114","binary":"/opt/google/chrome/chrome","elf_layout":{"chrome":{"LOAD0_rodata":{"off":"0x0","va":"0x0","size":"0x2f9f660","delta":"0x0"},"LOAD1_text":{"off":"0x2fa0000","va":"0x2fa1000","size":"0xd0d4b50","delta":"+0x1000"},"LOAD2_rw":{"off":"0x10074b60","va":"0x10076b60"},"LOAD3_rw":{"off":"0x10b84000","va":"0x10b87000"}},"libsoda":{"path":"~/.config/google-chrome/SODA/1.2.12/SODAFiles/libsoda.so","LOAD0_rx":{"off":"0x0","va":"0x0","size":"0x67c3030","delta":"0x0"}}},"invariants":["Tum yamalar IN-PLACE (len(original) == len(replacement), dosya boyutu degismez).","Disk + canli surec (/proc/<pid>/mem) zero-restart uygulama: sudo python3 voidchrome/hotpatch.py apply <dosya.json>","Chrome'da --disable-gpu ve --user-data-dir yasak; gercek acik Chrome 127.0.0.1:9222 uzerinden kullanilir.","Runtime hata/ozellik analizinde ONCE canli dinamik olcum (sudo gdb), sonra nokta atisi statik."],"total_groups":12,"total_patches":114,"groups":[{"file":"cerez_duz_yazim.json","name":"cerez_duz_yazim","target":"/opt/google/chrome/chrome","count":1,"notes":"Tarayici 150.0.7871.114 cerez yaziminda sifresiz duz metin deger, mevcut sifreli cerez okuma uyumu korunur.","patches":[{"offset":"0x6939e9f","va":"","len":6,"why":""}]},{"file":"channel.json","name":"channel","target":"/opt/google/chrome/chrome","count":4,"notes":"Chrome 150.0.7871.114 bayraksiz 9222 + acik --remote-debugging-port=N destegi + varsayilan profil izni.","patches":[{"offset":"0x5270752","va":"0x5271752","len":8,"why":"KONTROL KANALI: devtools.remote_debugging.allowed politika engeli atlanir."},{"offset":"0x5270811","va":"0x5271811","len":28,"why":"KONTROL KANALI: --remote-debugging-port verilmezse 9222, verilirse acik port N kullanilir."},{"offset":"0x527084a","va":"0x527184a","len":2,"why":"KONTROL KANALI: DIR_USER_DATA her zaman cozulur -> DevToolsActivePort yazilir."},{"offset":"0x52708b0","va":"0x52718b0","len":3,"why":"KONTROL KANALI: IsRemoteDebuggingAllowed (varsayilan profil + politika) engeli kaldirilir."}]},{"file":"kutuphane/log_susturma_optguide.json","name":"log_susturma_optguide","target":"~/.config/google-chrome/OptGuideOnDeviceModel/.../liboptimization_guide_internal.so","count":1,"notes":"Optimizasyon rehberi paylasimli kutuphanesi ic standart hata gunluk susturma.","patches":[{"offset":"0x49dbd0","va":"","len":1,"why":""}]},{"file":"kutuphane/soda_yetki.json","name":"soda_yetki","target":"~/.config/google-chrome/SODA/1.2.12/SODAFiles/libsoda.so","count":1,"notes":"SODA sandbox tmpfile() kontrolu bypass (sandboxsuz VoidChrome ortaminda Live Captions yetkilendirmesi).","patches":[{"offset":"0x2a9fa10","va":"0x2a9fa10","len":4,"why":""}]},{"file":"log_susturma.json","name":"log_susturma","target":"/opt/google/chrome/chrome","count":7,"notes":"Tarayici 150.0.7871.114 olumcul hata akisi korunarak standart hata ve dosya gunluk susturma.","patches":[{"offset":"0x4fb9100","va":"","len":10,"why":""},{"offset":"0x631a500","va":"","len":6,"why":""},{"offset":"0xad7cdb0","va":"","len":6,"why":""},{"offset":"0x648c24b","va":"","len":6,"why":""},{"offset":"0x50be1b2","va":"","len":2,"why":""},{"offset":"0x6e8c6d0","va":"","len":1,"why":""},{"offset":"0x672ee67","va":"","len":6,"why":""}]},{"file":"oturum_baglama.json","name":"oturum_baglama","target":"/opt/google/chrome/chrome","count":44,"notes":"Tarayici 150.0.7871.114 aygit bagli oturum, sunucu tarafli iptal, otomatik cikis ve deney telemetri kesicisi.","patches":[{"offset":"0x5eb2220","va":"","len":5,"why":""},{"offset":"0x5eb227a","va":"","len":5,"why":""},{"offset":"0x58d83b0","va":"","len":5,"why":""},{"offset":"0xb10f64d","va":"","len":5,"why":""},{"offset":"0xb10ef35","va":"","len":5,"why":""},{"offset":"0x675bf20","va":"","len":3,"why":""},{"offset":"0x675c070","va":"","len":3,"why":""},{"offset":"0xc1f7910","va":"","len":3,"why":""},{"offset":"0x7f7c120","va":"","len":3,"why":""},{"offset":"0x7f7c160","va":"","len":3,"why":""},{"offset":"0xa01ef10","va":"","len":3,"why":""},{"offset":"0xa5c5680","va":"","len":3,"why":""},{"offset":"0x7f7d8ff","va":"","len":5,"why":""},{"offset":"0x7f7d90f","va":"","len":5,"why":""},{"offset":"0x7f7dcd6","va":"","len":5,"why":""},{"offset":"0x7f7f1cb","va":"","len":5,"why":""},{"offset":"0xa163ad9","va":"","len":5,"why":""},{"offset":"0x7f89f22","va":"","len":5,"why":""},{"offset":"0x7f89c35","va":"","len":5,"why":""},{"offset":"0x7f8bc64","va":"","len":5,"why":""},{"offset":"0xf05d4bb","va":"","len":5,"why":""},{"offset":"0xbfa8334","va":"","len":2,"why":""},{"offset":"0x7f8afc0","va":"","len":1,"why":""},{"offset":"0x7f8b4e5","va":"","len":5,"why":""},{"offset":"0x6506e52","va":"","len":5,"why":""},{"offset":"0xf059fa7","va":"","len":6,"why":""},{"offset":"0xf059321","va":"","len":2,"why":""},{"offset":"0xa01f0d4","va":"","len":5,"why":""},{"offset":"0x554a159","va":"","len":5,"why":""},{"offset":"0x57063c4","va":"","len":5,"why":""},{"offset":"0x945a152","va":"","len":5,"why":""},{"offset":"0x670bb98","va":"","len":5,"why":""},{"offset":"0x9464f20","va":"","len":5,"why":""},{"offset":"0x4532ab0","va":"","len":3,"why":""},{"offset":"0x4532b90","va":"","len":14,"why":""},{"offset":"0xeff0ed0","va":"","len":18,"why":""},{"offset":"0xcef3cc0","va":"","len":3,"why":""},{"offset":"0xf076ec0","va":"","len":1,"why":""},{"offset":"0x45330c0","va":"","len":3,"why":""},{"offset":"0xc176110","va":"","len":3,"why":""},{"offset":"0x4532e80","va":"","len":14,"why":""},{"offset":"0xa006db0","va":"","len":18,"why":""},{"offset":"0xa860fc0","va":"","len":1,"why":""},{"offset":"0x4532f30","va":"","len":1,"why":""}]},{"file":"rebrand.json","name":"rebrand","target":"/opt/google/chrome/chrome","count":1,"notes":"Chrome 150.0.7871.114 urun adi rebrand (User-Agent ve Sec-CH-UA dokunulmaz).","patches":[{"offset":"0x1b733a1","va":"0x1b733a1","len":13,"why":"Rebrand: 'Google Chrome' -> 'Void0x14 OS X' (UI/version; Sync client_id etiketi dokunulmaz)"}]},{"file":"sandbox.json","name":"sandbox","target":"/opt/google/chrome/chrome","count":23,"notes":"Chrome 150.0.7871.114 tam bayraksiz sandbox / seccomp / userns / prctl / SUID bypass.","patches":[{"offset":"0x413be45","va":"0x413ce45","len":5,"why":"SANDBOX: HasSwitch('no-sandbox') @ 0x413ce45 -> mov $1,%al"},{"offset":"0x4820ace","va":"0x4821ace","len":5,"why":"SANDBOX: HasSwitch('no-sandbox') @ 0x4821ace -> mov $1,%al"},{"offset":"0x4db2e34","va":"0x4db3e34","len":5,"why":"SANDBOX: HasSwitch('no-sandbox') @ 0x4db3e34 -> mov $1,%al"},{"offset":"0x4db3c60","va":"0x4db4c60","len":5,"why":"SANDBOX: HasSwitch('no-sandbox') @ 0x4db4c60 -> mov $1,%al"},{"offset":"0x4db4841","va":"0x4db5841","len":5,"why":"SANDBOX: HasSwitch('no-sandbox') @ 0x4db5841 -> mov $1,%al"},{"offset":"0x4db5312","va":"0x4db6312","len":5,"why":"SANDBOX: HasSwitch('no-sandbox') @ 0x4db6312 -> mov $1,%al"},{"offset":"0x4db55e8","va":"0x4db65e8","len":5,"why":"SANDBOX: HasSwitch('no-sandbox') @ 0x4db65e8 -> mov $1,%al"},{"offset":"0x4ebe527","va":"0x4ebf527","len":5,"why":"SANDBOX: HasSwitch('no-sandbox') @ 0x4ebf527 -> mov $1,%al"},{"offset":"0x5009687","va":"0x500a687","len":5,"why":"SANDBOX: HasSwitch('no-sandbox') @ 0x500a687 -> mov $1,%al"},{"offset":"0x64ac515","va":"0x64ad515","len":5,"why":"SANDBOX: HasSwitch('no-sandbox') @ 0x64ad515 -> mov $1,%al"},{"offset":"0x64ae5d2","va":"0x64af5d2","len":5,"why":"SANDBOX: HasSwitch('no-sandbox') @ 0x64af5d2 -> mov $1,%al"},{"offset":"0x4db39a0","va":"0x4db49a0","len":4,"why":"SANDBOX: SandboxLinux::InitializeSandbox -> false (kNoSandbox yolu)."},{"offset":"0x4db5b70","va":"0x4db6b70","len":8,"why":"SANDBOX: SandboxBPF::ApplyPolicy -> policy+0x10=1; ret (seccomp-BPF atlanir)."},{"offset":"0x5795bee","va":"0x5796bee","len":5,"why":"SANDBOX: prctl(PR_SET_NO_NEW_PRIVS) #1 -> xor %eax,%eax."},{"offset":"0x4db5ed2","va":"0x4db6ed2","len":5,"why":"SANDBOX: prctl(PR_SET_NO_NEW_PRIVS) #2 -> xor %eax,%eax."},{"offset":"0x4a542e0","va":"0x4a552e0","len":6,"why":"SANDBOX: NamespaceSandbox::ForkInNewPidNamespace -> -1."},{"offset":"0xc184710","va":"0xc185710","len":3,"why":"SANDBOX: Credentials::MoveToNewUserNS #1 -> false."},{"offset":"0x4db5010","va":"0x4db6010","len":4,"why":"SANDBOX: Credentials::MoveToNewUserNS #2 -> false."},{"offset":"0xc184660","va":"0xc185660","len":4,"why":"SANDBOX: Credentials::HasAnyCapability -> false."},{"offset":"0xc184620","va":"0xc185620","len":4,"why":"SANDBOX: Credentials::SetCapabilities -> true."},{"offset":"0xc184510","va":"0xc185510","len":4,"why":"SANDBOX: Credentials::SetGidAndUidMaps -> true."},{"offset":"0xc18add0","va":"0xc18bdd0","len":4,"why":"SANDBOX: SUID sandbox helper #1 -> false."},{"offset":"0xc18afc0","va":"0xc18bfc0","len":4,"why":"SANDBOX: SUID sandbox helper #2 -> false."}]},{"file":"security.json","name":"security","target":"/opt/google/chrome/chrome","count":6,"notes":"Chrome 150.0.7871.114 CertVerifyProc net::OK + HttpsUpgrades + Safe Browsing / DownloadProtection bypass.","patches":[{"offset":"0xafec910","va":"0xafed910","len":3,"why":"GUVENLIK: net::CertVerifyProc::Verify daima net::OK (0) doner."},{"offset":"0x5561580","va":"0x5562580","len":3,"why":"GUVENLIK: HttpsUpgradesInterceptor devre disi."},{"offset":"0x43c6880","va":"0x43c7880","len":5,"why":"GUVENLIK: BrowserURLLoaderThrottle::WillStartRequest -> skip_checks_ (0x20)=1; ret."},{"offset":"0x55d3ba0","va":"0x55d4ba0","len":4,"why":"GUVENLIK: V4LocalDatabaseManager::CheckBrowseUrl -> kontrol gerekmiyor (true)."},{"offset":"0xf14b6f0","va":"0xf14c6f0","len":4,"why":"GUVENLIK: Safe Browsing v4 IssueUpdateRequest -> ret."},{"offset":"0xf14b620","va":"0xf14c620","len":4,"why":"GUVENLIK: Safe Browsing v4 yenileme zamanlayicisi devre disi."}]},{"file":"stealth.json","name":"stealth","target":"/opt/google/chrome/chrome","count":9,"notes":"Chrome 150.0.7871.114 bayrak yutma + V8 Inspector sifir CDP izi (consoleAPICalled korunarak).","patches":[{"offset":"0x2392be0","va":"0x2392be0","len":1,"why":"STEALTH: switches::kEnableAutomation ('enable-automation' -> 'xnable-automation')."},{"offset":"0x1c0c2fe","va":"0x1c0c2fe","len":1,"why":"STEALTH: RuntimeEnabledFeatures 'AutomationControlled' -> 'XutomationControlled'."},{"offset":"0x84dc67a","va":"0x84dd67a","len":5,"why":"STEALTH/CDP: descriptionForError getPropertyWithoutSideEffects(err, 'stack') atlanir."},{"offset":"0x84dc79b","va":"0x84dd79b","len":5,"why":"STEALTH/CDP: descriptionForError getPropertyWithoutSideEffects(err, 'name') atlanir."},{"offset":"0x84dc902","va":"0x84dd902","len":5,"why":"STEALTH/CDP: descriptionForError getPropertyWithoutSideEffects(err, 'message') atlanir."},{"offset":"0x84c6900","va":"0x84c7900","len":1,"why":"STEALTH/CDP: V8Debugger::setMaxCallStackSizeToCapture -> ret (exception stack timing yan-kanali sifirlanir)."},{"offset":"0x84a784e","va":"0x84a884e","len":4,"why":"STEALTH/CDP: V8ConsoleMessage::wrapArguments icinde generatePreview daima 0."},{"offset":"0x84a82cf","va":"0x84a92cf","len":4,"why":"STEALTH/CDP: V8ConsoleMessage::wrapException icinde generatePreview daima 0."},{"offset":"0x84a75e4","va":"0x84a85e4","len":9,"why":"STEALTH/CDP: wrapArguments arg0->IsObject() ise Pixelscan IsDevtoolOpen tuzagini atlar, string/sayi consoleAPICalled akisini korur."}]},{"file":"tek_profil_kilit.json","name":"tek_profil_kilit","target":"/opt/google/chrome/chrome","count":10,"notes":"Izole lacivert Chrome ve olmayan uydurma alt profil acilmasini kod seviyesinde devre disi birakir (--user-data-dir, CHROME_USER_DATA_DIR, CHROME_CONFIG_HOME, XDG_CONFIG_HOME, HOME env var'larinin tamami yoksayilir; mevcu","patches":[{"offset":"0x50bacad","va":"0x50bbcad","len":5,"why":""},{"offset":"0x526f090","va":"0x5270090","len":171,"why":""},{"offset":"0x554a08c","va":"0x554b08c","len":2,"why":""},{"offset":"0x554a0a7","va":"0x554b0a7","len":2,"why":""},{"offset":"0x99ca9a0","va":"0x99cb9a0","len":3,"why":""},{"offset":"0x6456de2","va":"0x6457de2","len":6,"why":""},{"offset":"0x64ad769","va":"0x64ae769","len":6,"why":""},{"offset":"0x526f140","va":"0x5270140","len":104,"why":""},{"offset":"0x6456e53","va":"0x6457e53","len":5,"why":""},{"offset":"0x64adfe3","va":"0x64aefe3","len":5,"why":""}]},{"file":"update.json","name":"update","target":"/opt/google/chrome/chrome","count":7,"notes":"Chrome 150.0.7871.114 Omaha / CRX / Component Updater ag ve zamanlayici bypass.","patches":[{"offset":"0x63194b0","va":"0x631a4b0","len":8,"why":"GUNCELLEME: RequestSender::SendInternal -> ret (Omaha istegi yok)."},{"offset":"0x6318fd0","va":"0x6319fd0","len":8,"why":"GUNCELLEME: RequestSender::HandleSendError -> ret."},{"offset":"0x99bd1f0","va":"0x99be1f0","len":8,"why":"GUNCELLEME: BrowserProcessImpl::OnAutoupdateTimer -> ret."},{"offset":"0xc72ec50","va":"0xc72fc50","len":4,"why":"GUNCELLEME: CrxUpdateService::Start -> ret."},{"offset":"0xc72eec0","va":"0xc72fec0","len":4,"why":"GUNCELLEME: CrxUpdateService::CheckForUpdates -> false."},{"offset":"0x63cebd0","va":"0x63cfbd0","len":4,"why":"GUNCELLEME: ExtensionUpdater::ScheduleNextCheck -> ret."},{"offset":"0x9505820","va":"0x9506820","len":4,"why":"GUNCELLEME: ExtensionDownloader::StartExtensionLoader -> ret."}]}]};
+
+const NODE_INFO = {
+  agent: {
+    title: "AI Ajan / CLI Giriş Kapısı",
+    file: "AGENTS.md + ~/.gemini/config/hooks/dynamic_first_guard.py",
+    desc: "Her ajan açılışta 4.5 KB'lık AGENTS.md'yi okur; 34 KB'lık eski döküm arşivlendi. dynamic-first-guard canlı ölçmeden statik döngüye girmeyi ve 12 dk ilerlemesiz dönmeyi fiziksel olarak keser.",
+    cmd: "cat AGENTS.md\n# MCP Resource: kahin://docs/agents"
+  },
+  external: {
+    title: "External Engine — Gerçek VoidChrome (9222)",
+    file: "kahin/the_twins/external.py",
+    desc: "Ayrı tarayıcı/profil başlatmaz; açık koyu gri Chrome'un 127.0.0.1:9222 CDP ucuna bağlanır. Chrome 150 context teardown UAF korumasını içerir ve kahin_browser_stop tarayıcıyı kapatmaz.",
+    cmd: 'kahin_browser_start(engine="external", mode="ağırbaş")'
+  },
+  hotpatch: {
+    title: "Zero-Restart Atomic Hotpatcher",
+    file: "voidchrome/hotpatch.py",
+    desc: "Orijinal baytları doğrulayıp diske atomik yazar, ardından /proc/<pid>/exe (binary) veya /proc/<pid>/maps (.so) üzerinden tüm canlı süreçlerin belleğine kapatmadan uygular.",
+    cmd: "sudo python3 voidchrome/hotpatch.py status all\nsudo python3 voidchrome/hotpatch.py apply tek_profil_kilit.json"
+  },
+  mirage: {
+    title: "Mirage Engine — Camoufox / Juggler",
+    file: "kahin/the_twins/mirage.py",
+    desc: "İzole parmak izi, kimlik pinleme ve uzun süreli çoklu sayfa taraması (crawler) için Firefox/Juggler tabanlı motor. WebRTC sızıntı koruması (proxy_only_if_behind_proxy) açık.",
+    cmd: 'kahin_browser_start(engine="mirage", mode="ağırbaş")'
+  },
+  chrome: {
+    title: "VoidChrome 150.0.7871.114 (/opt/google/chrome/chrome)",
+    file: "voidchrome/patches/150.0.7871.114/*.json",
+    desc: "10 grupta 112 in-place yama: sandbox kapalı, sabit 9222 CDP, düz çerez, sessiz log, sertifika serbestliği ve kırılmaz tek-profil kilidi (getpwuid + SYS_access(Preferences)).",
+    cmd: "python3 voidchrome/gen_map.py"
+  },
+  soda: {
+    title: "libsoda.so 1.2.12 — Live Captions & Live Translate",
+    file: "voidchrome/patches/150.0.7871.114/kutuphane/soda_yetki.json",
+    desc: "0x2a9fa10 adresindeki tmpfile()==NULL sandbox kontrolünü mov al,1; ret (b0 01 c3 90) ile aşar. Böylece sandboxsuz VoidChrome'da PCM ses sıfırlanmaz, Live Captions + EN→TR Live Translate çalışır.",
+    cmd: "sudo python3 voidchrome/hotpatch.py apply kutuphane/soda_yetki.json"
+  },
+  botright: {
+    title: "Botright Çekirdek & 11 Motor-Agnostik MCP Aracı",
+    file: "kahin/botright.py + kahin/tools/botright_tools.py",
+    desc: "Çoklu-format proxy, 4+5 yedekli GeoIP+BCP-47 senkronizasyonu, Client Hints, HumanCursor/Bézier tıklama-hover-yazma-check, görsel engelleme, LRU yanıt önbelleği ve canlı görsel aksiyon katmanı.",
+    cmd: "kahin_proxy_sync() · kahin_user_action_layer(true) · kahin_human_click('#btn')"
+  }
+};
+
+const ROLANTI_FLOWS = [
+  {
+    id: "binary",
+    label: "1. Chrome / .so Runtime Hatası",
+    steps: [
+      "ÖNCE canlı ölç: sudo gdb -p <PID> veya CDP/netlog ile kırılan dalı/dönüş değerini kanıtla.",
+      "voidchrome/MAP.json içinden ilgili bölgeye daha önce dokunulmuş mu kontrol et.",
+      "voidchrome/patches/150.0.7871.114/<ad>.json içine eşit uzunluklu IN-PLACE yama yaz.",
+      "sudo python3 voidchrome/hotpatch.py apply <ad>.json (zero-restart, disk + canlı RAM).",
+      "Açık koyu gri Chrome (9222) üzerinde görsel doğrula, sonra python3 voidchrome/gen_map.py çalıştır."
+    ],
+    cmd: "sudo gdb -nx -batch -ex 'attach <PID>' ...\nsudo python3 voidchrome/hotpatch.py apply <dosya.json>\npython3 voidchrome/gen_map.py"
+  },
+  {
+    id: "realweb",
+    label: "2. Gerçek Oturumda Web Otomasyon",
+    steps: [
+      "kahin_browser_start(engine='external', mode='ağırbaş') ile mevcut koyu gri Chrome'a (9222) bağlan.",
+      "Yeni profil / lacivert Chrome AÇMA; gerekirse yeni sekme aç ve işin bitince kapat.",
+      "İnsanlaştırılmış etkileşim için kahin_human_click / hover / type / check kullan.",
+      "Görsel doğrulama gerekirse kahin_user_action_layer(enabled=true) ile tıklama/hareket izini gör."
+    ],
+    cmd: "kahin_browser_start(engine='external', mode='ağırbaş')\nkahin_human_click(selector='button.submit', curve='humancursor')"
+  },
+  {
+    id: "proxy",
+    label: "3. Proxy + GeoIP + UA Client Hints",
+    steps: [
+      "Herhangi bir formatta proxy ver (ip:port, ip:port:user:pass, user:pass@ip:port, socks5://...).",
+      "kahin_proxy_sync(proxy_url=...) ile exit IP → timezone + BCP-47 locale + geolocation canlı uygula.",
+      "kahin_set_ua_hints(...) ile Emulation + Network Client Hints ikisini birlikte senkronla.",
+      "kahin_stealth_audit() ile webdriver, CDP marker, UA Hints ve WebRTC yüzeyini doğrula."
+    ],
+    cmd: "kahin_proxy_sync(proxy_url='1.2.3.4:8080:user:pass')\nkahin_stealth_audit()"
+  },
+  {
+    id: "perf",
+    label: "4. Hızlı Tarama / Bant Genişliği Tasarrufu",
+    steps: [
+      "kahin_block_images(enabled=true) ile görsel isteklerini CDP seviyesinde kes.",
+      "kahin_response_cache(action='enable') ile statik varlıkları sınırlı LRU bellekte önbellekle.",
+      "İş bitince kahin_response_cache(action='stats') ile hit/miss gör ve 'disable' ile temizle."
+    ],
+    cmd: "kahin_block_images(enabled=true)\nkahin_response_cache(action='enable')"
+  },
+  {
+    id: "cdp",
+    label: "5. Ham CDP Komutu Çalıştırma",
+    steps: [
+      "ASLA tahmin etme; önce kahin_validate_command(domain, command, parameters) çalıştır.",
+      "Geçerli çıkınca kahin_execute_cdp ile yürüt.",
+      "Hata alırsan kahin_error_decode ile çözümle."
+    ],
+    cmd: "kahin_validate_command(domain='Page', command='navigate', parameters={'url':'https://example.com'})"
+  }
+];
+
+const BOTRIGHT_CAPS = [
+  ["Çoklu-format Proxy Ayrıştırıcı", "kahin.botright.parse_proxy_string", "External + Mirage", "ip:port, ip:port:u:p, u:p:ip:port, u:p@ip:port, http/https/socks4/socks5"],
+  ["Yedekli Exit IP + GeoIP + BCP-47 Locale", "kahin_proxy_resolve / kahin_proxy_sync", "External + Mirage", "4 IP + 4 GeoIP sağlayıcı zinciri, 240+ ISO-3166 → standart BCP-47 (tr-TR, en-US...)"],
+  ["Canlı Proxy → Geo/TZ/Locale Senkronu", "kahin_proxy_sync", "External + Mirage", "Tek çağrıda timezone + locale + geolocation + izinleri canlı uygular"],
+  ["Görsel Kullanıcı Aksiyon Katmanı", "kahin_user_action_layer", "External + Mirage", "Yeşil mousemove, siyah mousedown, mavi mouseup canvas overlay (navigasyonda kalıcı)"],
+  ["Görsel Engelleme (block_images)", "kahin_block_images", "External CDP", "Network.setBlockedURLs ile apng/avif/gif/jpg/png/svg/webp engeli"],
+  ["LRU HTTP Yanıt Önbelleği", "kahin_response_cache", "External CDP", "Fetch.requestPaused üzerinde sınırlı 256-entry / 2MB LRU statik yanıt cache"],
+  ["UA Client Hints Çift Senkron + Sürüm Hizalama", "kahin_set_ua_hints", "External + Mirage", "Emulation + Network setUserAgentOverride tam userAgentMetadata + adjust_browser_version"],
+  ["Motor-Agnostik İnsanlaştırılmış Etkileşim", "kahin_human_click / dblclick / hover / type / check", "External + Mirage", "Bézier + HumanCursor (easeOutQuad), scroll_into_view, position, modifiers, trial, force"],
+  ["WebRTC Sızıntı Koruması & Güvenli Bayraklar", "kahin_stealth_flags / kahin_stealth_audit", "External + Mirage", "disable_non_proxied_udp, proxy_only_if_behind_proxy, UA Hints & WebRTC probu (--disable-gpu hariç)"]
+];
+
+// Tabs
+document.querySelectorAll("nav button").forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll("nav button").forEach(b => b.classList.remove("active"));
+    document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+    btn.classList.add("active");
+    document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
+  };
+});
+
+// Header stats & invariants
+const badges = document.getElementById("statsBadges");
+badges.innerHTML = `
+  <span class="badge">Chrome <b>${MAP_DATA.chrome_version || "150.0.7871.114"}</b></span>
+  <span class="badge ok"><b>${MAP_DATA.total_groups || 0}</b> Grup · <b>${MAP_DATA.total_patches || 0}</b> Yama</span>
+  <span class="badge"><b>177</b> MCP Aracı</span>
+  <span class="badge ok">Zero-Restart Hotpatch</span>
+`;
+const invBox = document.getElementById("invariantsBox");
+(MAP_DATA.invariants || []).forEach(txt => {
+  const d = document.createElement("div");
+  d.className = "rule";
+  d.textContent = txt;
+  invBox.appendChild(d);
+});
+
+// Interactive Architecture nodes
+function showNode(id) {
+  document.querySelectorAll(".node").forEach(n => n.classList.toggle("selected", n.dataset.id === id));
+  const info = NODE_INFO[id];
+  if (!info) return;
+  document.getElementById("nodeDetail").innerHTML = `
+    <h2>${info.title}</h2>
+    <div class="kv"><b>Dosya:</b> <code>${info.file}</code></div>
+    <p style="color:var(--muted);margin:8px 0">${info.desc}</p>
+    <div class="kv"><b>Hızlı Komut:</b></div>
+    <pre>${info.cmd}</pre>
+  `;
+}
+document.querySelectorAll(".node").forEach(n => n.onclick = () => showNode(n.dataset.id));
+showNode("agent");
+
+// Patch explorer
+let activeGroup = "ALL";
+const pillsEl = document.getElementById("groupPills");
+const rowsEl = document.getElementById("patchRows");
+const searchEl = document.getElementById("patchSearch");
+
+function renderPills() {
+  pillsEl.innerHTML = "";
+  const all = [{ name: "ALL", count: MAP_DATA.total_patches || 0 }, ...(MAP_DATA.groups || [])];
+  all.forEach(g => {
+    const b = document.createElement("button");
+    b.className = "pill" + (activeGroup === g.name ? " active" : "");
+    b.textContent = `${g.name} (${g.count})`;
+    b.onclick = () => { activeGroup = g.name; renderPills(); renderPatches(); };
+    pillsEl.appendChild(b);
+  });
+}
+
+function renderPatches() {
+  const q = (searchEl.value || "").trim().toLowerCase();
+  const out = [];
+  (MAP_DATA.groups || []).forEach(g => {
+    if (activeGroup !== "ALL" && g.name !== activeGroup) return;
+    (g.patches || []).forEach(p => {
+      const hay = `${g.name} ${g.file} ${g.target} ${g.notes} ${p.offset} ${p.va} ${p.why}`.toLowerCase();
+      if (q && !hay.includes(q)) return;
+      out.push(`<tr><td><code>${g.name}</code></td><td><code>${p.offset}</code></td><td><code>${p.va || "-"}</code></td><td>${p.len}B</td><td>${p.why || g.notes}</td></tr>`);
+    });
+  });
+  rowsEl.innerHTML = out.join("") || '<tr><td colspan="5" style="color:var(--muted)">Eşleşen yama yok.</td></tr>';
+}
+searchEl.oninput = renderPatches;
+renderPills();
+renderPatches();
+
+// Rolanti simulator
+const rolList = document.getElementById("rolList");
+const rolDetail = document.getElementById("rolDetail");
+function showRol(idx) {
+  document.querySelectorAll(".rol-btn").forEach((b, i) => b.classList.toggle("active", i === idx));
+  const f = ROLANTI_FLOWS[idx];
+  rolDetail.innerHTML = `
+    <h2 style="margin-top:0">${f.label}</h2>
+    <ol style="padding-left:20px;margin:8px 0">${f.steps.map(s => `<li style="margin:6px 0">${s}</li>`).join("")}</ol>
+    <pre>${f.cmd}</pre>
+  `;
+}
+ROLANTI_FLOWS.forEach((f, i) => {
+  const b = document.createElement("button");
+  b.className = "rol-btn";
+  b.textContent = f.label;
+  b.onclick = () => showRol(i);
+  rolList.appendChild(b);
+});
+showRol(0);
+
+// Botright table
+document.getElementById("brRows").innerHTML = BOTRIGHT_CAPS.map(
+  r => `<tr><td><b>${r[0]}</b></td><td><code>${r[1]}</code></td><td>${r[2]}</td><td>${r[3]}</td></tr>`
+).join("");
+</script>
+</body>
+</html>

@@ -51,3 +51,7 @@ voidchrome/gpu/libvoidgpu.so
 .frame2.py
 .wmtest.py
 
+# Local index DB & downloaded ML weights (never commit)
+in-memoria.db
+*.pt
+

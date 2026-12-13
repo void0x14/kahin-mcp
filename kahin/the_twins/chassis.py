@@ -19,6 +19,16 @@ from websockets.asyncio.client import ClientConnection
 logger = logging.getLogger(__name__)
 
 
+class _EngineSession:
+    """Sentinel: ``send_cdp`` uses the engine's own session id (default)."""
+
+
+#: ``send_cdp`` varsayılan olarak motorun kendi oturum kimliğini ekler. Tarayıcı
+#: seviyesindeki komutlar (Target/Browser) ise oturumsuz gönderilmelidir; bu
+#: işaretçi "oturum ekleme" ile "oturum kimliği yok" arasındaki farkı korur.
+ENGINE_SESSION = _EngineSession()
+
+
 @dataclass
 class EngineContext:
     engine_name: str
@@ -221,7 +231,20 @@ class BrowserEngine(ABC):
                     pass
                 await process.wait()
 
-    async def send_cdp(self, domain: str, command: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
+    async def send_cdp(
+        self,
+        domain: str,
+        command: str,
+        params: dict[str, Any] | None = None,
+        *,
+        session_id: Any = ENGINE_SESSION,
+    ) -> dict[str, Any]:
+        """Send one CDP command.
+
+        ``session_id`` defaults to the engine's own session (previous behaviour);
+        pass ``None`` for browser-level commands and an explicit id to target a
+        specific session.
+        """
         if not self._ws:
             raise RuntimeError(f"{type(self).__name__} not started")
         self._msg_id += 1
@@ -230,8 +253,9 @@ class BrowserEngine(ABC):
             "method": f"{domain}.{command}",
             "params": params or {},
         }
-        if self._session_id:
-            msg["sessionId"] = self._session_id
+        resolved_session = self._session_id if session_id is ENGINE_SESSION else session_id
+        if resolved_session:
+            msg["sessionId"] = resolved_session
         request_id = self._msg_id
         fut: asyncio.Future[dict[str, Any]] = asyncio.get_running_loop().create_future()
         self._pending[request_id] = fut

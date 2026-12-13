@@ -77,6 +77,18 @@ kahin_pattern_query(context="doggystyle")
 kahin_pattern_suggest(partial="navig")
 ```
 
+### Kural 5: Bağlam yıkımı — `Target.disposeBrowserContext` güvenli, ama sırayı sen kurma
+`external` motorda `Target.disposeBrowserContext` / `Browser.removeBrowserContext`
+çağrıları motor tarafından **güvenli sıraya** çevrilir: önce bağlamın sayfa
+hedefleri kapatılır, bağlamdan düşmeleri beklenir, sonra bağlam yok edilir.
+Chrome 150 (yamalı ve yamasız) canlı bir sayfa hedefi varken bağlamı yok ederse
+tarayıcı süreci SIGSEGV ile ölür — bu yüzden sıra pazarlık konusu değildir.
+Uzantıların `service_worker` hedefleri kapatılamaz ve yıkımı bloke etmez.
+
+Aynı sebeple `Target.createBrowserContext` gibi **tarayıcı seviyesi** komutlar
+oturum kimliğiyle gönderilmez (`-32000 Not allowed` alırsın); `external` motoru
+`Browser`/`Schema`/`SystemInfo`/`Target` alanlarını kendiliğinden oturumsuz yollar.
+
 ## Tool Listesi (165 adet)
 
 Juggler/Mirage yüzeyinin ajana dönük, uçtan uca sözleşmesi:

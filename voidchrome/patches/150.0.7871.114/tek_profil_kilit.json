@@ -57,6 +57,30 @@
    "original": "0f855a080000",
    "replacement": "e95b08000090",
    "neden": "ChromeBrowserMainParts::PreMainMessageLoopRunImpl: ignore-profile-directory-if-not-exists kontrolu daima aktif; soguk acilista olmayan --profile-directory=X sessizce yoksayilir."
+  },
+  {
+   "offset": 86438208,
+   "offset_hex": "0x526f140",
+   "va": "0x5270140",
+   "original": "074531ed4d896f10488d35a82e90fc4c89ffe849553eff4c8da548ffffff4c89e7e80a020000490fbe4f174885c979084c8b7dc0488b4dc84c89e731f64c89fae85bd934000f10000f294580488b481048894d904c8968100f57c00f1100480fbe4d974885c97841",
+   "replacement": "554889e54881ec20020000480fbe4f174889fe4885c97907488b37488b4f084885c974334881f9ea010000772a4889e7fcf3a4488d3521000000b90d000000f3a4b8150000004889e731f60f0585c00f94c00fb6c0eb0231c0c9c32f507265666572656e63657300",
+   "neden": "check_real_profile(FilePath*): sadece klasor varligina degil <profil>/Preferences dosyasinin varligina bakar (SYS_access); bos mkdir + --profile-directory hilesini bile engeller."
+  },
+  {
+   "offset": 105213523,
+   "offset_hex": "0x6456e53",
+   "va": "0x6457e53",
+   "original": "e8d81ab5fc",
+   "replacement": "e8e882e1fe",
+   "neden": "StartupBrowserCreator/GetStartupProfilePath: PathExists yerine check_real_profile (0x5270140) cagirir."
+  },
+  {
+   "offset": 105570275,
+   "offset_hex": "0x64adfe3",
+   "va": "0x64aefe3",
+   "original": "e848a9affc",
+   "replacement": "e85811dcfe",
+   "neden": "ChromeBrowserMainParts::PreMainMessageLoopRunImpl: PathExists yerine check_real_profile (0x5270140) cagirir."
   }
  ]
 }

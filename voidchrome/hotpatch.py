@@ -124,9 +124,10 @@ def load_patches(specs: List[str], patch_dir: Path) -> List[Dict]:
 
 
 def find_target_pids(binary_path: str, only_pids: Optional[List[int]] = None) -> List[int]:
-    """Find all running PIDs whose /proc/<pid>/exe matches binary_path (or deleted inode)."""
+    """Find all running PIDs whose /proc/<pid>/exe or mapped shared library matches binary_path."""
     norm = os.path.realpath(binary_path)
     prefixes = {binary_path, norm, f"{binary_path} (deleted)", f"{norm} (deleted)"}
+    is_shared_lib = ".so" in os.path.basename(norm)
     pids: List[int] = []
     for entry in os.listdir("/proc"):
         if not entry.isdigit():
@@ -139,6 +140,9 @@ def find_target_pids(binary_path: str, only_pids: Optional[List[int]] = None) ->
         except OSError:
             continue
         if exe in prefixes:
+            pids.append(pid)
+            continue
+        if is_shared_lib and find_elf_base(pid, binary_path) is not None:
             pids.append(pid)
     return sorted(pids)
 

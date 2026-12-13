@@ -1,0 +1,15 @@
+{
+ "surum": "150.0.7871.114",
+ "hedef": "~/.config/google-chrome/SODA/1.2.12/SODAFiles/libsoda.so",
+ "notlar": "SODA sandbox tmpfile() kontrolu bypass (sandboxsuz VoidChrome ortaminda Live Captions yetkilendirmesi).",
+ "patches": [
+  {
+   "offset": 44694032,
+   "offset_hex": "0x2a9fa10",
+   "va": "0x2a9fa10",
+   "original": "554889e5",
+   "replacement": "b001c390",
+   "neden": "libsoda.so tmpfile()==NULL sandbox kontrolunu mov al,1; ret ile gecirir; sessiz sifirlamayi kaldirir."
+  }
+ ]
+}

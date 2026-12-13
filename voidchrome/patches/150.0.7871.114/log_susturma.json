@@ -1,0 +1,48 @@
+{
+ "surum": "150.0.7871.114",
+ "notlar": "Tarayici 150.0.7871.114 olumcul hata akisi korunarak standart hata ve dosya gunluk susturma.",
+ "patches": [
+  {
+   "offset": 83595520,
+   "original": "554889e53b3d660cd70b",
+   "replacement": "83ff030f9dc00fb6c0c3",
+   "neden": "Yalniz olumcul hata seviyesinde gunluk olusturur, diger seviyeleri keser"
+  },
+  {
+   "offset": 103916800,
+   "original": "554889e54889",
+   "replacement": "b8ffffffffc3",
+   "neden": "Ayrintili gunluk seviyesi yardimcisi eksi bir doner"
+  },
+  {
+   "offset": 181915056,
+   "original": "554889e54157",
+   "replacement": "b8ffffffffc3",
+   "neden": "Ayrintili gunluk bilgisi sorgusu eksi bir doner"
+  },
+  {
+   "offset": 105431627,
+   "original": "8b0503f9720a",
+   "replacement": "e9c700000090",
+   "neden": "Gunluk cikisinda standart hata ve dosya yazimini atlar, olumcul akis korunur"
+  },
+  {
+   "offset": 84664754,
+   "original": "7550",
+   "replacement": "9090",
+   "neden": "Gunluk baslatmada hata ayiklama gunluk dosyasi acilmaz"
+  },
+  {
+   "offset": 115918544,
+   "original": "55",
+   "replacement": "c3",
+   "neden": "Ic gunluk standart hata yazicisini susturur"
+  },
+  {
+   "offset": 108195431,
+   "original": "0f84ab000000",
+   "replacement": "e9ac00000090",
+   "neden": "Grafik motoru gunluk yikicisinda standart hata yazimini atlar, bellek temizligi korunur"
+  }
+ ]
+}

@@ -1,0 +1,12 @@
+{
+ "surum": "150.0.7871.114",
+ "notlar": "Tarayici 150.0.7871.114 cerez yaziminda sifresiz duz metin deger, mevcut sifreli cerez okuma uyumu korunur.",
+ "patches": [
+  {
+   "offset": 110337695,
+   "original": "0f84b2f9ffff",
+   "replacement": "e9b3f9ffff90",
+   "neden": "Yeni ve guncellenen cerezleri duz metin degerle yazar, eski sifreli okuma korunur"
+  }
+ ]
+}

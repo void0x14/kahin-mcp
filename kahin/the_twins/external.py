@@ -121,7 +121,6 @@ class External(BrowserEngine):
         await self._connect_ws(self._ws_url)
         await self._create_target("about:blank")
         await self.send_cdp("Page", "enable")
-        await self.send_cdp("Runtime", "enable")
         return EngineContext(
             engine_name="external",
             ws_url=self._ws_url,
@@ -267,6 +266,23 @@ class External(BrowserEngine):
 
     def on_death(self, callback) -> None:
         self._death_callbacks.append(callback)  # type: ignore[arg-type]
+
+    async def eval_isolated(self, expression: str, *, world_name: str = "") -> dict[str, Any]:
+        """Evaluate JS in an isolated V8 world (avoids mainWorldExecution leaks)."""
+        tree = await self.send_cdp("Page", "getFrameTree")
+        frame_id = ((tree.get("frameTree") or {}).get("frame") or {}).get("id")
+        if not frame_id:
+            return await self.send_cdp("Runtime", "evaluate", {"expression": expression, "returnByValue": True})
+        world = await self.send_cdp(
+            "Page",
+            "createIsolatedWorld",
+            {"frameId": frame_id, "worldName": world_name, "grantUniveralAccess": True},
+        )
+        ctx_id = world.get("executionContextId")
+        params: dict[str, Any] = {"expression": expression, "returnByValue": True}
+        if ctx_id is not None:
+            params["contextId"] = ctx_id
+        return await self.send_cdp("Runtime", "evaluate", params)
 
     async def list_pages(self) -> list[dict[str, Any]]:
         """Açık sayfa hedeflerini CDP üzerinden listele."""

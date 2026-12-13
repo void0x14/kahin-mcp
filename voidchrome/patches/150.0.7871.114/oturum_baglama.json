@@ -1,0 +1,270 @@
+{
+ "surum": "150.0.7871.114",
+ "notlar": "Tarayici 150.0.7871.114 aygit bagli oturum, sunucu tarafli iptal, otomatik cikis ve deney telemetri kesicisi.",
+ "patches": [
+  {
+   "offset": 99295776,
+   "original": "e8bb4fa2fd",
+   "replacement": "31c0909090",
+   "neden": "Ag baglami kurulumu: aygit bagli oturum ozelligini kapatir"
+  },
+  {
+   "offset": 99295866,
+   "original": "e8614fa2fd",
+   "replacement": "31c0909090",
+   "neden": "Ag baglami kurulumu: tasinamaz anahtar servisi baslatilmaz"
+  },
+  {
+   "offset": 93160368,
+   "original": "e82beefffd",
+   "replacement": "31c0909090",
+   "neden": "Hesap tutarlilik basligi: aygit bagli oturum ayrismasini atlar, normal giris korunur"
+  },
+  {
+   "offset": 185661005,
+   "original": "e88e7b7cf8",
+   "replacement": "31c0909090",
+   "neden": "Oturum kayit ayristiricisi: kisitli site baglama ozelligini kapatir"
+  },
+  {
+   "offset": 185659189,
+   "original": "e8a6827cf8",
+   "replacement": "31c0909090",
+   "neden": "Oturum kayit ayristiricisi: tek oturum baglama ozelligini kapatir"
+  },
+  {
+   "offset": 108379936,
+   "original": "554889",
+   "replacement": "31c0c3",
+   "neden": "Bagli oturum yenileme servisi ureticisi bos doner"
+  },
+  {
+   "offset": 108380272,
+   "original": "554889",
+   "replacement": "31c0c3",
+   "neden": "Bagli oturum kimlik bilgisi etkin mi kontrolu yanlis doner"
+  },
+  {
+   "offset": 203389200,
+   "original": "554889",
+   "replacement": "31c0c3",
+   "neden": "Yenileme belirteci baglama etkin mi kontrolu yanlis doner"
+  },
+  {
+   "offset": 133677344,
+   "original": "554889",
+   "replacement": "31c0c3",
+   "neden": "Aygit bagli oturum yoneticisi erisici 1 bos doner"
+  },
+  {
+   "offset": 133677408,
+   "original": "554889",
+   "replacement": "31c0c3",
+   "neden": "Aygit bagli oturum yoneticisi erisici 2 bos doner"
+  },
+  {
+   "offset": 167898896,
+   "original": "554889",
+   "replacement": "31c0c3",
+   "neden": "Aygit bagli oturum yoneticisi erisici 3 bos doner"
+  },
+  {
+   "offset": 173823616,
+   "original": "554889",
+   "replacement": "31c0c3",
+   "neden": "Aygit bagli oturum yoneticisi erisici 4 bos doner"
+  },
+  {
+   "offset": 133683455,
+   "original": "e8dc9895fb",
+   "replacement": "31c0909090",
+   "neden": "Coklu giris istek hazirlama: cerez baglama ozelligini kapatir"
+  },
+  {
+   "offset": 133683471,
+   "original": "e8cc9895fb",
+   "replacement": "31c0909090",
+   "neden": "Coklu giris istek hazirlama: sunucu deneyi ozelligini kapatir"
+  },
+  {
+   "offset": 133684438,
+   "original": "e8059595fb",
+   "replacement": "31c0909090",
+   "neden": "Coklu giris basari akisi: bagli cerez kaydini atlar"
+  },
+  {
+   "offset": 133689803,
+   "original": "e8108095fb",
+   "replacement": "31c0909090",
+   "neden": "Coklu giris bitis akisi: bagli cerez delegesini atlar"
+  },
+  {
+   "offset": 169229017,
+   "original": "e8023777f9",
+   "replacement": "31c0909090",
+   "neden": "Bagli oturum cerez denetleyicisi: cerez baglama ozelligini kapatir"
+  },
+  {
+   "offset": 133734178,
+   "original": "e8b9d294fb",
+   "replacement": "31c0909090",
+   "neden": "Erisim belirteci hazirlama: belirtec baglama yukseltme gorevi planlanmaz"
+  },
+  {
+   "offset": 133733429,
+   "original": "e8a6d594fb",
+   "replacement": "31c0909090",
+   "neden": "Erisim belirteci hazirlama: karsilikli sertifika baglamasini kapatir"
+  },
+  {
+   "offset": 133741668,
+   "original": "e877b594fb",
+   "replacement": "31c0909090",
+   "neden": "Kimlik bilgisi aktarimi: karsilikli sertifika baglamasini kapatir"
+  },
+  {
+   "offset": 252040379,
+   "original": "e8209d87f4",
+   "replacement": "31c0909090",
+   "neden": "Giris yanit basligi ayristiricisi: karsilikli sertifika baglama bayragini yoksayar"
+  },
+  {
+   "offset": 200966964,
+   "original": "7530",
+   "replacement": "eb30",
+   "neden": "Belirtec basim hata akisi: baglama sinama basligi aramasini atlar"
+  },
+  {
+   "offset": 133738432,
+   "original": "55",
+   "replacement": "c3",
+   "neden": "Sunucu tarafli belirtec iptal istegini keser"
+  },
+  {
+   "offset": 133739749,
+   "original": "e8f6bc94fb",
+   "replacement": "31c0909090",
+   "neden": "Yeni kimlik eklerken okunamayan belirteclerin silinmesini engeller"
+  },
+  {
+   "offset": 105934418,
+   "original": "e889033dfd",
+   "replacement": "31c0909090",
+   "neden": "Yukleme sirasinda gecersiz karakterli belirtec iptalini kapatir"
+  },
+  {
+   "offset": 252026791,
+   "original": "0f8413020000",
+   "replacement": "0f8404010000",
+   "neden": "Hesap uzlastirici: bos coklu giriste cikis yerine yazmac guvenli temiz bitis"
+  },
+  {
+   "offset": 252023585,
+   "original": "740b",
+   "replacement": "9090",
+   "neden": "Hesap yonetim basligi: toplu cikis eylemini atlar"
+  },
+  {
+   "offset": 167899348,
+   "original": "e807818bf9",
+   "replacement": "31c0909090",
+   "neden": "Ilk esitlemede cerez temizleme ozelligini kapatir"
+  },
+  {
+   "offset": 89432409,
+   "original": "e882d038fe",
+   "replacement": "31c0909090",
+   "neden": "Parola veritabani 1: cozulemeyen parolalari silme ozelligini kapatir"
+  },
+  {
+   "offset": 91251652,
+   "original": "e8170e1dfe",
+   "replacement": "31c0909090",
+   "neden": "Parola veritabani 2: cozulemeyen parolalari silme ozelligini kapatir"
+  },
+  {
+   "offset": 155558226,
+   "original": "e889d047fa",
+   "replacement": "31c0909090",
+   "neden": "Parola deposu arka ucu 3: cozulemeyen parolalari silme ozelligini kapatir"
+  },
+  {
+   "offset": 108051352,
+   "original": "e843b61cfd",
+   "replacement": "31c0909090",
+   "neden": "Parola esitleme koprusu 1: cozulemeyen parolalari silmeyi kapatir"
+  },
+  {
+   "offset": 155602720,
+   "original": "e8bb2247fa",
+   "replacement": "31c0909090",
+   "neden": "Parola esitleme koprusu 2: cozulemeyen parolalari silmeyi kapatir"
+  },
+  {
+   "offset": 72559280,
+   "original": "554889",
+   "replacement": "31c0c3",
+   "neden": "Istemci deney basligi ekleme islevi yanlis doner"
+  },
+  {
+   "offset": 72559504,
+   "original": "554889e5415741564154534883ec",
+   "replacement": "0f57c00f11070f1147094889f8c3",
+   "neden": "Istemci deney basligi degeri bos secenek doner"
+  },
+  {
+   "offset": 251596496,
+   "original": "554889e541574156534883ec284989f64889",
+   "replacement": "0f57c00f110748c74710000000004889f8c3",
+   "neden": "Istemci deney baslik adlari bos liste doner"
+  },
+  {
+   "offset": 217005248,
+   "original": "554889",
+   "replacement": "31c0c3",
+   "neden": "Uzaktan deney tohumu indirme istegi yanlis doner"
+  },
+  {
+   "offset": 252145344,
+   "original": "55",
+   "replacement": "c3",
+   "neden": "Kullanim olcum gunlugu yukleme istegini keser"
+  },
+  {
+   "offset": 72560832,
+   "original": "554889",
+   "replacement": "31c0c3",
+   "neden": "Istemci deney basligi ana ekleyici yanlis doner"
+  },
+  {
+   "offset": 202858768,
+   "original": "554889",
+   "replacement": "31c0c3",
+   "neden": "Istemci deney basligi istek ekleyici yanlis doner"
+  },
+  {
+   "offset": 72560256,
+   "original": "554889e553504889fb488b06488b",
+   "replacement": "0f57c00f11070f1147094889f8c3",
+   "neden": "Deney basligi deger okuyucu bos secenek doner"
+  },
+  {
+   "offset": 167800240,
+   "original": "554889e541574156534883ec584989f64889",
+   "replacement": "0f57c00f110748c74710000000004889f8c3",
+   "neden": "Yardimci deney baslik listesi bos doner"
+  },
+  {
+   "offset": 176558016,
+   "original": "55",
+   "replacement": "c3",
+   "neden": "Tarayici kanal yil dogrulama telif basliklarini eklemez"
+  },
+  {
+   "offset": 72560432,
+   "original": "55",
+   "replacement": "c3",
+   "neden": "Ikili butunluk dogrulama basligi ekleyiciyi keser"
+  }
+ ]
+}

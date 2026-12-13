@@ -54,11 +54,17 @@ def _is_mirage(engine: Any) -> bool:
     return isinstance(engine, Mirage)
 
 
-async def _eval_js(engine: Any, expression: str) -> Any:
-    """Evaluate JS expression returning value on either External CDP or Mirage."""
+async def _eval_js(engine: Any, expression: str, *, isolated: bool = True) -> Any:
+    """Evaluate JS expression returning value on either External CDP or Mirage.
+
+    Uses an isolated world on External Chrome by default to avoid triggering
+    ``mainWorldExecution`` detectors while reading DOM geometry/state.
+    """
     if _is_mirage(engine):
         await engine.ensure_page()
         res = await engine.call("Runtime.evaluate", {"expression": expression, "returnByValue": True})
+    elif isolated and hasattr(engine, "eval_isolated"):
+        res = await engine.eval_isolated(expression)
     else:
         res = await engine.send_cdp("Runtime", "evaluate", {"expression": expression, "returnByValue": True})
     if res.get("exceptionDetails"):
@@ -307,7 +313,7 @@ async def user_action_layer(enabled: bool = True) -> str:
         engine = state._current_engine
         assert engine is not None
         if enabled:
-            res = await _eval_js(engine, USER_ACTION_LAYER_JS)
+            res = await _eval_js(engine, USER_ACTION_LAYER_JS, isolated=False)
             if not _is_mirage(engine) and _action_layer_script_id is None:
                 try:
                     added = await engine.send_cdp(
@@ -317,7 +323,7 @@ async def user_action_layer(enabled: bool = True) -> str:
                 except Exception:
                     pass
             return _dump({"enabled": True, "engine": type(engine).__name__.lower(), "result": res})
-        res = await _eval_js(engine, USER_ACTION_LAYER_REMOVE_JS)
+        res = await _eval_js(engine, USER_ACTION_LAYER_REMOVE_JS, isolated=False)
         if not _is_mirage(engine) and _action_layer_script_id:
             try:
                 await engine.send_cdp(

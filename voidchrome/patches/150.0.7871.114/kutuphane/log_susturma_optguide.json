@@ -1,0 +1,12 @@
+{
+ "surum": "150.0.7871.114",
+ "notlar": "Optimizasyon rehberi paylasimli kutuphanesi ic standart hata gunluk susturma.",
+ "patches": [
+  {
+   "offset": 4840400,
+   "original": "55",
+   "replacement": "c3",
+   "neden": "Kutuphane ic gunluk standart hata yazicisini susturur"
+  }
+ ]
+}

@@ -121,6 +121,7 @@ class External(BrowserEngine):
         await self._connect_ws(self._ws_url)
         await self._create_target("about:blank")
         await self.send_cdp("Page", "enable")
+        await self.send_cdp("Runtime", "enable")
         return EngineContext(
             engine_name="external",
             ws_url=self._ws_url,

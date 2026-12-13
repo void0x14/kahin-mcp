@@ -44,7 +44,6 @@ voidchrome/logs/
 voidchrome/testbuild/
 voidchrome/testud2/
 voidchrome/agent/vc
-voidchrome/gpu/libvoidgpu.so
 
 # Local one-off WM debug scratch scripts
 .frame.py

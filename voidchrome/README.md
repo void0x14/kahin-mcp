@@ -1,6 +1,7 @@
 # VoidChrome 150.0.7871.114 — Binary Yama Haritası
 
-> Makine-okunur tam liste (12 grup / 114 yama): [MAP.json](MAP.json) (`python3 voidchrome/gen_map.py` ile otomatik üretilir).
+> Makine-okunur tam liste (12 grup / 116 yama): [MAP.json](MAP.json) (`python3 voidchrome/gen_map.py` ile otomatik üretilir).
+> Tek komutla otonom kurulum (Chrome + `libsoda.so` + `OptGuide` + `libvoidgpu.so`): `sudo python3 voidchrome/install.py`
 > İnteraktif görsel harita: [../docs/map.html](../docs/map.html)
 
 ## 1. ELF Bellek Düzeni (Ölçülmüş)
@@ -13,14 +14,14 @@
 | `/opt/google/chrome/chrome` | `LOAD3` (RW) | `0x10b84000` | `0x10b87000` | `+0x3000` |
 | `libsoda.so` (`1.2.12`) | `LOAD0` (`R E`) | `0x0` | `0x0` | `0x0` |
 
-## 2. 12 Yama Grubu (114 Aktif Yama)
+## 2. 12 Yama Grubu (116 Aktif Yama)
 
 | Dosya (`patches/150.0.7871.114/`) | Hedef | Adet | Amaç |
 |---|---|---:|---|
 | `sandbox.json` | `chrome` | 23 | Tüm Linux sandbox / seccomp / userns / SUID katmanları kapalı |
 | `oturum_baglama.json` | `chrome` | 44 | Aygıt-bağlı oturum / sunucu kimlik kısıtları bypass |
 | `tek_profil_kilit.json` | `chrome` | 10 | İzole lacivert Chrome, env spoof ve sahte `--profile-directory` engeli |
-| `stealth.json` | `chrome` | 9 | Bayrak gizleme + V8 Inspector sıfır CDP sızıntısı |
+| `stealth.json` | `chrome` | 11 | Bayrak gizleme + V8 Inspector sıfır CDP sızıntısı + `LocalFrame::GetChromeClient` null-safe (Brotector popup crash fix) |
 | `update.json` | `chrome` | 7 | Omaha / CRX / otomatik güncelleme devre dışı |
 | `log_susturma.json` | `chrome` | 7 | Ölümcül akış korunarak stderr gürültüsü susturma |
 | `security.json` | `chrome` | 6 | `CertVerifyProc` `net::OK` + HttpsUpgrades serbestliği |

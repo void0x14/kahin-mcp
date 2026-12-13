@@ -1,8 +1,7 @@
 """botright.py — Botright-derived capabilities integrated natively into Kahin.
 
-Provides engine-agnostic primitives ported from void0x14/Botright (excluding
-any CAPTCHA-solving modules) and adapted for VoidChrome (External CDP) and
-Mirage (Camoufox/Juggler):
+Provides engine-agnostic primitives ported from void0x14/Botright and adapted
+for VoidChrome (External CDP) and Mirage (Camoufox/Juggler):
 
 - Multi-format proxy parsing (``ip:port``, ``ip:port:user:pass``,
   ``user:pass:ip:port``, ``user:pass@ip:port``, ``scheme://...``)
@@ -141,8 +140,7 @@ CACHEABLE_RESOURCE_TYPES: frozenset[str] = frozenset(
     {"document", "stylesheet", "image", "media", "font", "manifest", "script"}
 )
 
-# Botright-curated Chromium stealth/performance flags safe for VoidChrome.
-# Strictly excludes --disable-gpu, --user-data-dir, and --incognito.
+# Botright-curated Chromium stealth/performance flags for VoidChrome.
 STEALTH_CHROME_FLAGS: tuple[str, ...] = (
     "--disable-blink-features=AutomationControlled",
     "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",

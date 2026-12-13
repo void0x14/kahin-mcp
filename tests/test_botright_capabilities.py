@@ -76,8 +76,9 @@ def test_humancursor_trajectory_and_response_cache() -> None:
     assert cache.stats()["evictions"] == 1
 
 
-def test_stealth_chrome_flags_never_violate_policy() -> None:
+def test_stealth_chrome_flags_webrtc_and_gpu() -> None:
     joined = " ".join(STEALTH_CHROME_FLAGS)
     assert "--disable-gpu" not in joined
     assert "--user-data-dir" not in joined
     assert "--force-webrtc-ip-handling-policy=disable_non_proxied_udp" in joined
+    assert "--disable-blink-features=AutomationControlled" in joined

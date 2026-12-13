@@ -59,16 +59,19 @@ flowchart TD
 ## 5. Sık Kullanılan Komutlar
 
 ```bash
-# 1. VoidChrome yama durumu / zero-restart uygulama / harita güncelleme
-sudo python3 voidchrome/hotpatch.py status all
-sudo python3 voidchrome/hotpatch.py apply tek_profil_kilit.json
+# 1. Tek komutla tam otonom VoidChrome kurulumu (Chrome + libsoda + OptGuide + libvoidgpu.so + MAP)
+sudo python3 voidchrome/install.py
+sudo python3 voidchrome/install.py --status
+
+# 2. Tekil zero-restart yama uygulama & harita yenileme
+sudo python3 voidchrome/hotpatch.py apply stealth.json
 python3 voidchrome/gen_map.py
 
-# 2. Kahin hızlı doğrulama & test
+# 3. Kahin hızlı doğrulama & test
 .venv/bin/pytest -q tests/
 .venv/bin/python -c "import kahin.oracle, kahin._mcp as m; print(len(m.mcp._tool_manager._tools))"
 
-# 3. MCP yerleşik kaynakları (kaynak kod taramadan oku)
+# 4. MCP yerleşik kaynakları (kaynak kod taramadan oku)
 #    kahin://docs/agents  |  kahin://docs/voidchrome-map  |  kahin://docs/usage
 ```
 

@@ -83,6 +83,24 @@
    "replacement": "488b55c0e989000000",
    "why": "STEALTH/CDP: wrapArguments arg0->IsObject() ise Pixelscan IsDevtoolOpen tuzagini atlar, string/sayi consoleAPICalled akisini korur.",
    "confidence": "measured"
+  },
+  {
+   "offset": 64846646,
+   "offset_hex": "0x3dd7b36",
+   "va": "0x3dd8b36",
+   "original": "cccccccccccccccccccc",
+   "replacement": "4885ff74259090909090",
+   "why": "STEALTH/CRASH: LocalFrame::GetChromeClient null-safe stub (test rdi,rdi; je EmptyChromeClient) — Brotector test_popupCrash detached-frame SIGSEGV onler.",
+   "confidence": "measured"
+  },
+  {
+   "offset": 223242695,
+   "offset_hex": "0xd4e69c7",
+   "va": "0xd4e79c7",
+   "original": "e874118ff6",
+   "replacement": "e86a118ff6",
+   "why": "STEALTH/CRASH: LocalDOMWindow::open ChromeClient::Show cagrisi null-safe 0x3dd8b36 stub'ina yonlendirilir (Runtime.enable acikken 0 crash).",
+   "confidence": "measured"
   }
  ]
 }

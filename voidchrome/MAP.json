@@ -42,7 +42,7 @@
     "Runtime hata/ozellik analizinde ONCE canli dinamik olcum (sudo gdb), sonra nokta atisi statik."
   ],
   "total_groups": 12,
-  "total_patches": 114,
+  "total_patches": 116,
   "groups": [
     {
       "file": "cerez_duz_yazim.json",
@@ -657,7 +657,7 @@
       "file": "stealth.json",
       "name": "stealth",
       "target": "/opt/google/chrome/chrome",
-      "count": 9,
+      "count": 11,
       "notes": "Chrome 150.0.7871.114 bayrak yutma + V8 Inspector sifir CDP izi (consoleAPICalled korunarak).",
       "patches": [
         {
@@ -713,6 +713,18 @@
           "va": "0x84a85e4",
           "len": 9,
           "why": "STEALTH/CDP: wrapArguments arg0->IsObject() ise Pixelscan IsDevtoolOpen tuzagini atlar, string/sayi consoleAPICalled akisini korur."
+        },
+        {
+          "offset": "0x3dd7b36",
+          "va": "0x3dd8b36",
+          "len": 10,
+          "why": "STEALTH/CRASH: LocalFrame::GetChromeClient null-safe stub (test rdi,rdi; je EmptyChromeClient) — Brotector test_popupCrash detached-frame SI"
+        },
+        {
+          "offset": "0xd4e69c7",
+          "va": "0xd4e79c7",
+          "len": 5,
+          "why": "STEALTH/CRASH: LocalDOMWindow::open ChromeClient::Show cagrisi null-safe 0x3dd8b36 stub'ina yonlendirilir (Runtime.enable acikken 0 crash)."
         }
       ]
     },

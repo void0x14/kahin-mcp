@@ -4,7 +4,7 @@
 Runs the real self-audit (kahin_stealth_audit) against a fixed probe page
 through the exact tool functions the MCP server exposes, then diffs the
 per-check pass/fail results against the pinned baseline
-(camoufox-harness/tests/perf/stealth-baseline.json).
+(camoufox-harness/perf/stealth-baseline.json).
 
 Exit codes:
   0 — no new leaks and the audit ratio is at/above the gate (0.8)
@@ -30,7 +30,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-BASELINE = ROOT / "camoufox-harness" / "tests" / "perf" / "stealth-baseline.json"
+BASELINE = ROOT / "camoufox-harness" / "perf" / "stealth-baseline.json"
 RATIO_GATE = 0.8
 PROBE_PAGE = "about:blank"
 

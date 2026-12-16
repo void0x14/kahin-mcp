@@ -16,7 +16,7 @@ AI modeller Chrome'un içine girip sayfa gezip kod çalıştırabilir ama CDP'yi
 
 56 domain, 667 komut, 237 event, 609 type — Chrome 148 protokolü gömülü.
 
-## 165 Tool · 5 Kategori Ailesi · 3 Engine (`external` · `mirage` · `shadow`)
+## 183 Tool · 3 Engine (`external` · `mirage` · `shadow`)
 
 Tool'lar engine-ayrımlı kategori dosyalarında (`kahin/tools/`): paylaşılan çekirdek + Obscura + Camoufox aileleri.
 
@@ -28,7 +28,7 @@ Tool'lar engine-ayrımlı kategori dosyalarında (`kahin/tools/`): paylaşılan 
 |  TRAINMAN — Session | Yeni sayfa aç/kapat, session listele | 4 |
 |  DEJA_VU — Debug | CDP event geçmişi, network istekleri, console mesajları | 4 |
 |  PROPHECY — Pattern DB | Kullanım desenlerini öğren, sorgula, öner | 5 |
-|  HEALER | Hata istatistikleri + operatör disiplini sıfırlama (`kahin_operator_reset`) | 2 |
+|  HEALER — Onarım (3) | Hata istatistikleri, operatör disiplini sıfırlama, canlı binary hotswap (`kahin_healer_stats`, `kahin_operator_reset`, `kahin_hotswap`) | 3 |
 |  MIRAGE — Camoufox Native (112) | Juggler protokolü üstünde gerçek-zamanlı DOM stream, DOM, Reliability, Input, PageEx, Tab, Network, Storage, Emulation, Dialog/Download/Worker/WS, Upload, Screencast + Watch, Accessibility, Engine sağlığı/istatistik, Agent-native snapshot/form/state/identity/status/challenge, Stealth audit/insansı girdi/identity rotasyonu/proxy-geo, kalıntı overlay temizliği | 112 |
 |  ORBIT — Long Crawler (7) | Tek Mirage browser/tab üzerinde bounded background crawl, canlı crawl event stream (`kahin_crawl_events`), sonuç cursor'ı, rate-limit backoff, challenge pause/resume, rotation ve cancel | 7 |
 |  VISUALIZATION (1) | Deterministik SVG görselleştirme (`kahin_visualize_data`) | 1 |
@@ -36,9 +36,11 @@ Tool'lar engine-ayrımlı kategori dosyalarında (`kahin/tools/`): paylaşılan 
 |  EXTENSIONS (1) | Güvenli WebExtension hazırlama ve uyumluluk raporu (`kahin_extension_prepare`) | 1 |
 |  CF-CLEAR — Cloudflare (2) | Embedded challenge solver + salt-okunur clearance raporu (`kahin_cf_clear`, `kahin_cf_status`) | 2 |
 |  VAULT — Bitwarden (5) | Kod güdümlü hesap girişi (`kahin_vault_login`; sıra passkey → credentials → kullanıcı) + passkey kurulum araçları | 5 |
+|  BOTRIGHT — Anti-detect (12) | Engine-agnostik proxy senkronu, UA client hints, insansı imleç/klavye, görsel engelleme, yanıt cache'i, işlem katmanı, stealth bayrakları, Chrome fingerprint maskesi | 12 |
+|  CAPTCHA — Solver (5) | İzole CPython 3.11 alt süreçte hCaptcha/reCAPTCHA çözümü, hedef keşfi, durum probu; ana venv'e dokunmaz | 5 |
 |  OBSCURA — Ayrı kategori | Obscura'ya özel tool'lar (hazırlanıyor) | 0 |
 
-**Toplam: 165 tool.** (Tüm araçlarda bilinmeyen parametreler `unknown_argument` ile reddedilir.)
+**Toplam: 183 tool.** (Tüm araçlarda bilinmeyen parametreler `unknown_argument` ile reddedilir.)
 
 ## Bir satırda özet
 
@@ -238,7 +240,7 @@ Kahin'de hata loglama ve kendini onarma sistemi gömülüdür:
 
 ```
 oracle.py               → MCP server (bootstrap: mcp instance + engine lifecycle + main)
-  tools/                → 165 tool, engine-ayrımlı kategori dosyaları
+  tools/                → 183 tool, engine-ayrımlı kategori dosyaları
     _common.py          → capability routing, _safe_cdp, _require_engine, _auto_learn
     the_twins/capabilities → motor-yetenek sözleşmesi ve Mirage yükseltme matrisi
     grimoire/seraph/prophecy/healer → CDP bilgi + doğrulama + pattern (paylaşılan)
@@ -247,6 +249,8 @@ oracle.py               → MCP server (bootstrap: mcp instance + engine lifecyc
     storage_mirage/emulation_mirage/dialog_mirage → Storage / Emulation / Dialog+Download+Worker+WS
     pilot_obscura/trainman_obscura/dejavu_obscura → Shadow için ayrılmış paket sınırları; sahte tool kaydetmez
     engine.py           → engine_health + engine_stats
+    botright_tools.py   → proxy/UA/humanize/cache/action-layer/stealth/fingerprint (12)
+    captcha_tools.py    → izole CPython 3.11 hCaptcha/reCAPTCHA solver köprüsü (5)
   _healer.py            → Hata yönetimi, loglama, kendini onarma
   the_source/architect  → CDP şema motoru (56 domain, 667 komut)
   the_twins/external    → External engine (bayraksız VoidChrome / dış CDP 127.0.0.1:9222)
@@ -273,7 +277,7 @@ voidchrome/             → VoidChrome in-place binary yama seti (184 yama), ana
 - [x] **Tek tık kurulum** — `pnpm add -g @kahinmcp/kahin`, sonra `kahin` (ilk çalıştırmada Python ortamını otomatik kurar)
 - [ ] **Zero-dependency** hedefi (Go/Rust portu)
 - [ ] **LSP modu** — kod içinde hata yakalama, AI'a yanlışını yüzüne vurma
-- [x] **Tool sayısı 165** — Camoufox/Mirage 112 tool (DOM stream 5, DOM 13, Reliability 9, Input 7, PageEx 6, Tab 7, Network/Console 10, Storage 6, Emulation 10, Dialog/Download/Worker/WS 7, Engine 2, Upload 2, Screencast + Watch 6, Accessibility 1, Agent 11, Stealth 10) + ORBIT 7 + VAULT 5 + WAF-COOKIE 3 + CF-CLEAR 2 + paylaşılan 36 çekirdek (Grimoire 7, Seraph 3, Pilot 9, Trainman 4, DejaVu 4, Prophecy 5, Healer 2, Visualization 1, Extensions 1)
+- [x] **Tool sayısı 183** — Camoufox/Mirage 112 tool (DOM stream 5, DOM 10, Reliability 9, Input 10, PageEx 5, Tab 7, Network/Console 10, Storage 6, Emulation 10, Dialog/Download/Worker/WS 7, Engine 2, Upload 2, Screencast + Watch 6, Accessibility 1, Agent 11, Stealth 11) + ORBIT 7 + VAULT 5 + WAF-COOKIE 3 + CF-CLEAR 2 + BOTRIGHT 12 + CAPTCHA 5 + paylaşılan 37 çekirdek (Grimoire 7, Seraph 3, Pilot 9, Trainman 4, DejaVu 4, Prophecy 5, Healer 3, Visualization 1, Extensions 1)
 - [x] **Faz 4 performans yüzeyi** — non-blocking Zig sidecar (N=20 probe: paralel duvar 56.89 → 8.71 ms, ratio 1.314 → 3.281), `kahin_engine_stats` (monotonic uptime + per-tool rollup, top_slow ≤ 10) ve identity başına bounded prewarm metadata (launch asla atlanmaz; dürüst reuse kaydı)
 - [ ] **Obscura ayrı tool'ları** — CDP-yeteneklerine özel pilot_obscura/trainman_obscura/dejavu_obscura kategorilerini doldur
 
@@ -296,7 +300,6 @@ voidchrome/             → VoidChrome in-place binary yama seti (184 yama), ana
 ## Geliştirme
 
 ```bash
-uv run pytest -q tests/       # gerçek motor mevcutsa E2E dahil tam suite
-uv run ruff check kahin/      # lint
+uv run python -c "import kahin.oracle; from kahin._mcp import mcp; print(len(mcp._tool_manager._tools))"  # kayıtlı tool sayısı
 uv run python -m kahin.oracle # manuel başlatma
 ```

@@ -22,8 +22,14 @@ from kahin.botright import (
     USER_ACTION_LAYER_JS,
     USER_ACTION_LAYER_REMOVE_JS,
     ResponseCacheStore,
+    align_fingerprint_version,
     adjust_browser_version,
     build_ua_client_hints,
+    chrome_fingerprint,
+    fingerprint_js,
+    fingerprint_probe_js,
+    fingerprint_summary,
+    fingerprint_ua_override,
     humancursor_trajectory,
     resolve_ip_and_geo,
 )
@@ -708,6 +714,191 @@ async def human_type(
 
 
 @mcp.tool(name="kahin_stealth_flags", annotations=_RO)
+async def _probe_fingerprint(engine: Any) -> dict[str, Any]:
+    last: Exception | None = None
+    for _ in range(4):
+        try:
+            probe = await _eval_js(engine, fingerprint_probe_js())
+            return probe if isinstance(probe, dict) else {}
+        except Exception as exc:  # noqa: BLE001 - context can vanish during reload
+            last = exc
+            await asyncio.sleep(0.8)
+    raise last or RuntimeError("fingerprint probe failed")
+
+
+@mcp.tool(name="kahin_fingerprint_mask", annotations=_RW)
+async def fingerprint_mask(
+    fingerprint_index: int | None = None,
+    locale: str = "en-US",
+    timezone: str | None = None,
+    latitude: float | None = None,
+    longitude: float | None = None,
+    accuracy: float = 0.7,
+    align_version: bool = True,
+    reload: bool = False,
+    dry_run: bool = False,
+) -> str:
+    """Apply a real chrome-fingerprints profile to the live page.
+
+    External engine: full CDP emulation (UA + Client Hints, device metrics,
+    locale, optional timezone/geolocation) plus an init script for
+    hardwareConcurrency, deviceMemory, doNotTrack, screen surface and WebGL
+    vendor/renderer. ALWAYS returns a probe of what the page actually reports,
+    so applied values are measured, not assumed.
+
+    Mirage already boots with a generated Camoufox fingerprint; only JS-level
+    overrides are attempted there and UA/Client Hints/screen metrics remain
+    Camoufox's. The verification block states exactly which fields took.
+    """
+    tool = "kahin_fingerprint_mask"
+    err = await _require_engine()
+    if err:
+        return err
+    engine = state._current_engine
+    assert engine is not None
+    mirage = _is_mirage(engine)
+    notes: list[str] = []
+
+    try:
+        profile = chrome_fingerprint(fingerprint_index)
+    except Exception as exc:  # noqa: BLE001 - missing dataset is actionable
+        return _err(tool, str(exc), "fingerprint_unavailable")
+
+    if align_version and not mirage:
+        try:
+            version_info = await engine.send_cdp("Browser", "getVersion")
+            product = str(version_info.get("product") or "")
+            version = product.split("Chrome/", 1)[1].split(" ", 1)[0].strip() if "Chrome/" in product else ""
+            if version:
+                profile = align_fingerprint_version(profile, version)
+                notes.append(f"aligned Chrome version to running engine: {version}")
+            else:
+                notes.append("running product version unavailable; kept dataset version")
+        except Exception as exc:  # noqa: BLE001 - alignment is optional
+            notes.append(f"version probe failed, kept dataset version: {exc}")
+    elif align_version and mirage:
+        notes.append("mirage: version alignment skipped; Camoufox owns the UA")
+
+    ua_payload = fingerprint_ua_override(profile, locale=locale)
+    script = fingerprint_js(profile, locale=locale)
+    summary = fingerprint_summary(profile)
+    profile_screen = profile["screen"]
+    profile_webgl = profile["webgl"]
+    expected = {
+        "userAgent": profile["navigator"]["user_agent"],
+        "platform": ua_payload["platform"],
+        "language": locale,
+        "hardwareConcurrency": profile["hardware_concurrency"],
+        "deviceMemory": profile["device_memory"],
+        "devicePixelRatio": profile_screen["device_pixel_ratio"],
+        "screen": {
+            "width": profile_screen["width"],
+            "height": profile_screen["height"],
+            "availWidth": profile_screen["avail_width"],
+            "availHeight": profile_screen["avail_height"],
+            "colorDepth": profile_screen["color_depth"],
+            "pixelDepth": profile_screen["pixel_depth"],
+        },
+        "webgl": {"vendor": profile_webgl["unmasked_vendor"], "renderer": profile_webgl["unmasked_renderer"]},
+        "webdriver": False,
+    }
+
+    if dry_run:
+        return _dump({
+            "applied": False,
+            "dry_run": True,
+            "engine": type(engine).__name__.lower(),
+            "profile_index": fingerprint_index,
+            "profile": summary,
+            "ua_override": ua_payload,
+            "init_script_chars": len(script),
+            "notes": notes,
+        })
+
+    applied: dict[str, Any] = {}
+    try:
+        if mirage:
+            await engine.ensure_page()
+            try:
+                await engine.call("Page.addScriptToEvaluateOnNewDocument", {"source": script})
+                applied["init_script"] = True
+            except Exception as exc:  # noqa: BLE001 - not all Juggler builds expose it
+                applied["init_script"] = False
+                notes.append(f"Juggler init script unavailable: {exc}")
+            await _eval_js(engine, script)
+            applied["current_document"] = True
+            notes.append("mirage: CDP Emulation.* is unavailable; UA, Client Hints, screen metrics, locale and timezone stay as Camoufox generated them")
+        else:
+            await engine.send_cdp("Emulation", "setUserAgentOverride", ua_payload)
+            await engine.send_cdp("Network", "setUserAgentOverride", ua_payload)
+            applied["user_agent"] = True
+            applied["client_hints"] = True
+            await engine.send_cdp("Emulation", "setDeviceMetricsOverride", {
+                "width": int(profile_screen["width"]),
+                "height": int(profile_screen["height"]),
+                "deviceScaleFactor": float(profile_screen["device_pixel_ratio"]),
+                "mobile": False,
+            })
+            applied["device_metrics"] = True
+            await engine.send_cdp("Emulation", "setLocaleOverride", {"locale": locale})
+            applied["locale"] = locale
+            if timezone:
+                await engine.send_cdp("Emulation", "setTimezoneOverride", {"timezoneId": timezone})
+                applied["timezone"] = timezone
+            if latitude is not None and longitude is not None:
+                await engine.send_cdp("Emulation", "setGeolocationOverride", {
+                    "latitude": float(latitude),
+                    "longitude": float(longitude),
+                    "accuracy": float(accuracy),
+                })
+                applied["geolocation"] = {"latitude": latitude, "longitude": longitude, "accuracy": accuracy}
+            await engine.send_cdp("Page", "enable")
+            script_result = await engine.send_cdp("Page", "addScriptToEvaluateOnNewDocument", {"source": script})
+            applied["init_script"] = script_result.get("identifier")
+            await _eval_js(engine, script)
+            applied["current_document"] = True
+            if reload:
+                await engine.send_cdp("Page", "reload", {"ignoreCache": True})
+                applied["reloaded"] = True
+    except Exception as exc:  # noqa: BLE001 - report partial application
+        return _err(tool, str(exc), "fingerprint_apply_failed", applied=applied, notes=notes)
+
+    observed = await _probe_fingerprint(engine)
+    observed_screen = observed.get("screen") or {}
+    observed_webgl = observed.get("webgl") or {}
+    matched = {
+        "userAgent": observed.get("userAgent") == expected["userAgent"],
+        "platform": observed.get("platform") == expected["platform"],
+        "language": observed.get("language") == expected["language"],
+        "hardwareConcurrency": observed.get("hardwareConcurrency") == expected["hardwareConcurrency"],
+        "deviceMemory": observed.get("deviceMemory") == expected["deviceMemory"],
+        "devicePixelRatio": observed.get("devicePixelRatio") == expected["devicePixelRatio"],
+        "screen.width": observed_screen.get("width") == expected["screen"]["width"],
+        "screen.height": observed_screen.get("height") == expected["screen"]["height"],
+        "screen.availWidth": observed_screen.get("availWidth") == expected["screen"]["availWidth"],
+        "screen.availHeight": observed_screen.get("availHeight") == expected["screen"]["availHeight"],
+        "screen.colorDepth": observed_screen.get("colorDepth") == expected["screen"]["colorDepth"],
+        "screen.pixelDepth": observed_screen.get("pixelDepth") == expected["screen"]["pixelDepth"],
+        "webgl.vendor": observed_webgl.get("vendor") == expected["webgl"]["vendor"],
+        "webgl.renderer": observed_webgl.get("renderer") == expected["webgl"]["renderer"],
+        "webdriver": observed.get("webdriver") == expected["webdriver"],
+    }
+    return _dump({
+        "applied": True,
+        "engine": type(engine).__name__.lower(),
+        "profile_index": fingerprint_index,
+        "profile": summary,
+        "ua_override": ua_payload,
+        "emulation": applied,
+        "verification": {
+            "page_url": await _eval_js(engine, "location.href"),
+            "expected": expected,
+            "observed": observed,
+            "matched": matched,
+            "mismatches": [field for field, ok in matched.items() if not ok],
+        },
+        "notes": notes,
+    })
 async def stealth_flags() -> str:
     """Return Botright-curated Chromium stealth/WebRTC flags for VoidChrome."""
     return _dump({

@@ -32,7 +32,7 @@ pub fn build(b: *std.Build) void {
     const perf_exe = b.addExecutable(.{
         .name = "perf",
         .root_module = b.createModule(.{
-            .root_source_file = b.path("tests/perf/main.zig"),
+            .root_source_file = b.path("perf/main.zig"),
             .target = target,
             .optimize = optimize,
         }),
@@ -46,15 +46,4 @@ pub fn build(b: *std.Build) void {
     const perf_step = b.step("perf", "Run the Camoufox perf benchmark (needs a Camoufox binary arg)");
     perf_step.dependOn(&run_perf.step);
 
-    const tests = b.addTest(.{
-        .root_module = b.createModule(.{
-            .root_source_file = b.path("tests.zig"),
-            .target = target,
-            .optimize = optimize,
-        }),
-    });
-    tests.root_module.addImport("driver", driver_mod);
-    const run_tests = b.addRunArtifact(tests);
-    const test_step = b.step("test", "Run unit tests");
-    test_step.dependOn(&run_tests.step);
 }

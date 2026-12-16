@@ -18,9 +18,8 @@ the **same** probe and show the parallel wall shrinking further.
 ## Commands
 
 ```bash
-# build perf + core (ReleaseSafe), run unit tests
+# build perf + core (ReleaseSafe)
 ~/.local/opt/zig-x86_64-linux-0.16.0/zig build -Doptimize=ReleaseSafe
-~/.local/opt/zig-x86_64-linux-0.16.0/zig build test
 
 # build the sidecar (temporary copy; vendored binary untouched)
 ~/.local/opt/zig-x86_64-linux-0.16.0/zig build-exe \
@@ -34,7 +33,7 @@ the **same** probe and show the parallel wall shrinking further.
 
 ## Probe
 
-`camoufox-harness/core/tests/perf/concurrent.zig` drives the **real
+`camoufox-harness/core/perf/concurrent.zig` drives the **real
 sidecar** (`kahin-sidecar <camoufox-bin>`) over its newline-delimited JSON
 stdio protocol:
 

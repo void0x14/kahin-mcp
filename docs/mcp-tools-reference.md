@@ -12,7 +12,7 @@ Bu MCP server, Chrome DevTools Protocol (CDP) bilgisi, doğrulaması ve browser 
 
 ASCII `agirbas`/`kes` de kabul edilir. Sözleşme: [docs/state-modes.md](docs/state-modes.md).
 
-> **Katı Argüman Doğrulaması (TercihSaygı):** Tüm 165 aracın JSON şemasında `additionalProperties: false` bulunur. Bilinmeyen veya hatalı yazılmış parametreler (ör. `ephemeral_ak`, `incognito`) asla sessizce yutulmaz; `code: "unknown_argument"` ve yazım önerisiyle reddedilir.
+> **Katı Argüman Doğrulaması (TercihSaygı):** Tüm 183 aracın JSON şemasında `additionalProperties: false` bulunur. Bilinmeyen veya hatalı yazılmış parametreler (ör. `ephemeral_ak`, `incognito`) asla sessizce yutulmaz; `code: "unknown_argument"` ve yazım önerisiyle reddedilir.
 
 ## Tool İsimlendirme
 
@@ -89,7 +89,7 @@ Aynı sebeple `Target.createBrowserContext` gibi **tarayıcı seviyesi** komutla
 oturum kimliğiyle gönderilmez (`-32000 Not allowed` alırsın); `external` motoru
 `Browser`/`Schema`/`SystemInfo`/`Target` alanlarını kendiliğinden oturumsuz yollar.
 
-## Tool Listesi (165 adet)
+## Tool Listesi
 
 Juggler/Mirage yüzeyinin ajana dönük, uçtan uca sözleşmesi:
 [docs/juggler-ai-native.md](docs/juggler-ai-native.md) · VoidChrome & `external` motoru: [docs/voidchrome.md](docs/voidchrome.md)
@@ -150,10 +150,11 @@ Juggler/Mirage yüzeyinin ajana dönük, uçtan uca sözleşmesi:
 | `kahin_pattern_forget` | Pattern sil |
 | `kahin_pattern_stats` | Pattern istatistikleri |
 
-### HEALER — Hata İstatistikleri + Operatör Disiplini (2)
+### HEALER — Hata İstatistikleri + Operatör Disiplini (3)
 | Tool | Ne işe yarar? |
 |------|---------------|
 | `kahin_healer_stats` | Hata takibi ve kendini onarma (self-healing) istatistiklerini göster |
+| `kahin_hotswap` | Çalışan prosesin belleğine (`/proc/<pid>/mem`) ve diske zero-restart binary yaması uygular; `apply`, `status`, `revert` |
 | `kahin_operator_reset` | Operatör disiplini kilidini (aşağıda) neden yazarak kaldırır (`reason` 10-500 karakter); temizlenen durumu döndürür |
 
 ### Takılan Komut Teşhisi ve Operatör Disiplini — sabit kurallar
@@ -359,7 +360,7 @@ Stealth (10) sayımı yalnızca Stealth-native araçları içerir; `kahin_mirage
 
 Stealth CI kapısı: `KAHIN_REQUIRE_STEALTH=1` altında audit ratio ≥ 0.8 ve
 identity rotasyonu tam fingerprint özetini değiştirmek zorundadır
-(`scripts/stealth-regression.py` drift-watcher + `camoufox-harness/tests/perf/stealth-baseline.json`).
+(`scripts/stealth-regression.py` drift-watcher + `camoufox-harness/perf/stealth-baseline.json`).
 
 #### Antidetect varsayılan olarak KAPALI
 
@@ -447,7 +448,7 @@ Bitwarden kasasından **kod güdümlü** hesap girişi. Sıra sabittir ve ajan s
   cap; IPC sözleşmesi/event forwarding/id-matching değişmedi). N=20
   `Runtime.evaluate` probe'u: seri 74.78 → 28.56 ms, paralel duvar süresi
   56.89 → 8.71 ms (6.5× düşüş), ratio 1.314 → 3.281 (plan gate'i: ratio >
-  1.5) — `camoufox-harness/tests/perf/concurrency.md`.
+  1.5) — `camoufox-harness/perf/concurrency.md`.
 - **`kahin_engine_stats`**: monotonic clock ile ölçülen uptime + healer
   tracker'dan per-tool agregatlar (`{calls, errors, total_ms, max_ms}`, en
   fazla 256 tool, `top_slow` en yavaş 10'u); `safe()` ölçümleri
@@ -497,9 +498,9 @@ Bitwarden kasasından **kod güdümlü** hesap girişi. Sıra sabittir ve ajan s
 → kahin_pattern_query(context="doggystyle")      -> öğrenilenler
 ```
 
-## Tarihsel Faz Doğrulama Notları (165 Tool'un Tam Listesi Yukarıdadır)
+## Tarihsel Faz Doğrulama Notları (183 Tool'un Tam Listesi Yukarıdadır)
 
-Aşağıdaki bloklar, araçların eklendiği tarihsel faz doğrulamalarını özetler; canlı sunucudaki güncel 165 aracın tamamı yukarıdaki `## Tool Listesi (165 adet)` bölümündedir.
+Aşağıdaki bloklar, araçların eklendiği tarihsel faz doğrulamalarını özetler; canlı sunucudaki güncel 183 aracın tamamı yukarıdaki `## Tool Listesi` bölümündedir.
 
 WAF-COOKIE (3) ucu MCP uzerinden canli dogrulandi: `kahin_waf_cookie_mint` →
 gitee.com `nox_jst_v1` uretildi → ayni URL `200` (124-126 KB).
@@ -561,6 +562,30 @@ verilmezse navigation algılanamaz. `reset`/`dropped`/`requiresSnapshot`
 durumlarında ajan yeni snapshot almak zorundadır. NodeId document/frame
 ömrüyle sınırlıdır; CSS selector yerine canlı nodeId ile action yapılır.
 
+## Botright & CAPTCHA Yüzeyi (17)
+
+`kahin/botright.py` + `kahin/tools/botright_tools.py` (12) ve `kahin/tools/captcha_tools.py` (5);
+hepsi External (9222) ve Mirage üzerinde çalışır, ayrı profil/tarayıcı açmaz.
+
+| Tool | Ne işe yarar? |
+|------|---------------|
+| `kahin_proxy_sync` | Proxy exit-IP geo'yu çözer, timezone + BCP-47 locale + geolocation + izinleri canlı uygular |
+| `kahin_set_ua_hints` | UA + tam `userAgentMetadata` (brands, fullVersionList, platform) çift senkron override |
+| `kahin_human_click` / `kahin_human_dblclick` / `kahin_human_hover` | Bézier/HumanCursor yörüngeli, scroll-into-view'lı insansı işaretçi eylemleri |
+| `kahin_human_type` / `kahin_human_check` | Tuş kadanslı yazma; checkbox/radio'yu yalnız gerekiyorsa tıklayarak set etme |
+| `kahin_block_images` | `Network.setBlockedURLs` ile apng/avif/gif/jpg/png/svg/webp engeli |
+| `kahin_response_cache` | `Fetch.requestPaused` üzerinde sınırlı LRU statik yanıt önbelleği (istatistik/temizleme) |
+| `kahin_user_action_layer` | Görsel mousemove/down/up canvas overlay'i (navigasyonda kalıcı, kaldırılabilir) |
+| `kahin_stealth_flags` | WebRTC sızıntı koruması + güvenli Chromium bayrakları (`--disable-gpu`/`--user-data-dir` asla) |
+| `kahin_fingerprint_mask` | Gerçek `chrome-fingerprints` profilini uygular (UA/hints, device metrics, locale/TZ/geo, hardwareConcurrency, screen, WebGL), motor sürümüne hizalar ve probe ile ölçer |
+| `kahin_captcha_detect` | Engine sayfasında hCaptcha/reCAPTCHA iframe + JS API + sitekey taraması (salt-okunur) |
+| `kahin_captcha_targets` | CDP page target listesi (`target_id`, url, title, blank) — çözücüye sekme seçtirmek için |
+| `kahin_captcha_hcaptcha` | İzole CPython 3.11 runtime'da hCaptcha çözer; `rqdata` getcaptcha mock ve token inject desteği |
+| `kahin_captcha_recaptcha` | reCAPTCHA v2 çözer (recognizer AsyncChallenger); token'ı `g-recaptcha-response`'a yazar |
+| `kahin_captcha_status` | Çözücü venv, modüller, model asset'leri, cache dizinleri ve CDP ürün sürümü raporu |
+
+CAPTCHA çözücüler motor oturumu istemez: `http://127.0.0.1:9222`'ye doğrudan bağlanır,
+`browser.close()` yalnız CDP bağlantısını bırakır (Chrome kapanmaz).
 ## Önemli Notlar
 1. CDP **case-sensitive**: `Page.navigate` ✓, `page.navigate` ✗
 2. Port 9222 (Chrome DevTools) ve 9240 REZERVE — kullanma

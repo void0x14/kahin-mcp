@@ -92,7 +92,7 @@
             <rect width="190" height="72" fill="#1b2b22" stroke="#3fb950"/>
             <text x="95" y="29" text-anchor="middle">External Engine (9222)</text>
             <text class="sub" x="95" y="47" text-anchor="middle">kahin/the_twins/external.py</text>
-            <text class="sub" x="95" y="61" text-anchor="middle">botright_tools.py (11 araç)</text>
+            <text class="sub" x="95" y="61" text-anchor="middle">botright (12) + captcha (5) araç</text>
           </g>
           <g class="node" data-id="hotpatch" transform="translate(260,175)">
             <rect width="190" height="72" fill="#2d2317" stroke="#d29922"/>
@@ -210,10 +210,10 @@ const NODE_INFO = {
     cmd: "sudo python3 voidchrome/hotpatch.py apply kutuphane/soda_yetki.json"
   },
   botright: {
-    title: "Botright Çekirdek & 11 Motor-Agnostik MCP Aracı",
+    title: "Botright Çekirdek & 12 Motor-Agnostik MCP Aracı + CAPTCHA/Fingerprint",
     file: "kahin/botright.py + kahin/tools/botright_tools.py",
     desc: "Çoklu-format proxy, 4+5 yedekli GeoIP+BCP-47 senkronizasyonu, Client Hints, HumanCursor/Bézier tıklama-hover-yazma-check, görsel engelleme, LRU yanıt önbelleği ve canlı görsel aksiyon katmanı.",
-    cmd: "kahin_proxy_sync() · kahin_user_action_layer(true) · kahin_human_click('#btn')"
+    cmd: "kahin_proxy_sync() · kahin_fingerprint_mask() · kahin_captcha_hcaptcha()"
   }
 };
 
@@ -283,7 +283,11 @@ const BOTRIGHT_CAPS = [
   ["LRU HTTP Yanıt Önbelleği", "kahin_response_cache", "External CDP", "Fetch.requestPaused üzerinde sınırlı 256-entry / 2MB LRU statik yanıt cache"],
   ["UA Client Hints Çift Senkron + Sürüm Hizalama", "kahin_set_ua_hints", "External + Mirage", "Emulation + Network setUserAgentOverride tam userAgentMetadata + adjust_browser_version"],
   ["Motor-Agnostik İnsanlaştırılmış Etkileşim", "kahin_human_click / dblclick / hover / type / check", "External + Mirage", "Bézier + HumanCursor (easeOutQuad), scroll_into_view, position, modifiers, trial, force"],
-  ["WebRTC Sızıntı Koruması & Güvenli Bayraklar", "kahin_stealth_flags / kahin_stealth_audit", "External + Mirage", "disable_non_proxied_udp, proxy_only_if_behind_proxy, UA Hints & WebRTC probu (--disable-gpu hariç)"]
+  ["WebRTC Sızıntı Koruması & Güvenli Bayraklar", "kahin_stealth_flags / kahin_stealth_audit", "External + Mirage", "disable_non_proxied_udp, proxy_only_if_behind_proxy, UA Hints & WebRTC probu (--disable-gpu hariç)"],
+  ["hCaptcha Çözücü", "kahin_captcha_hcaptcha", "External (9222)", "İzole CPython 3.11 runtime + hcaptcha-challenger ONNX; 8 deneme + refresh, rqdata getcaptcha mock, token inject + data-callback"],
+  ["reCAPTCHA v2 Çözücü", "kahin_captcha_recaptcha", "External (9222)", "recognizer AsyncChallenger + CLIP/YOLO-seg; checkbox→grid akışı, g-recaptcha-response inject"],
+  ["CAPTCHA Tespit + Hedef Seçimi + Runtime Sağlığı", "kahin_captcha_detect / _targets / _status", "External + Mirage (detect)", "iframe/API/sitekey taraması, target_id ile tab seçimi, çözücü venv + model + CDP raporu"],
+  ["Fingerprint Maskesi (chrome-fingerprints)", "kahin_fingerprint_mask", "External (tam) + Mirage (JS)", "Gerçek Chrome profili: UA + Client Hints, device metrics, locale/TZ/geo, hardwareConcurrency, screen, WebGL; motor sürümüne hizalama + probe doğrulaması"]
 ];
 
 // Tabs
@@ -301,7 +305,7 @@ const badges = document.getElementById("statsBadges");
 badges.innerHTML = `
   <span class="badge">Chrome <b>${MAP_DATA.chrome_version || "150.0.7871.114"}</b></span>
   <span class="badge ok"><b>${MAP_DATA.total_groups || 0}</b> Grup · <b>${MAP_DATA.total_patches || 0}</b> Yama</span>
-  <span class="badge"><b>177</b> MCP Aracı</span>
+  <span class="badge"><b>183</b> MCP Aracı</span>
   <span class="badge ok">Zero-Restart Hotpatch</span>
 `;
 const invBox = document.getElementById("invariantsBox");

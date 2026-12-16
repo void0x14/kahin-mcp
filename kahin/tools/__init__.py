@@ -16,6 +16,7 @@ from kahin.tools import (
     accessibility_mirage,
     agent_mirage,
     botright_tools,
+    captcha_tools,
     cf_clear_mirage,
     crawler_mirage,
     dejavu,
@@ -51,6 +52,7 @@ from kahin.tools import (
 __all__ = [
     "accessibility_mirage",
     "agent_mirage",
+    "captcha_tools",
     "botright_tools",
     "cf_clear_mirage",
     "crawler_mirage",

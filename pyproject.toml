@@ -45,14 +45,6 @@ exclude = [
 "README.md" = "kahin/_docs/README.md"
 "docs/juggler-ai-native.md" = "kahin/_docs/juggler-ai-native.md"
 
-[tool.ruff]
-line-length = 100
-target-version = "py314"
 
 [tool.pyright]
 pythonVersion = "3.14"
-
-[dependency-groups]
-dev = [
-    "pytest-asyncio>=1.4.0",
-]

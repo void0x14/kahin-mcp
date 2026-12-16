@@ -21,6 +21,8 @@ from __future__ import annotations
 
 from collections import OrderedDict
 from dataclasses import dataclass
+import copy
+import json
 import math
 import random
 import re
@@ -541,6 +543,243 @@ def build_ua_client_hints(
             "bitness": bitness,
         },
     }
+
+# --- Fingerprint masking (Botright Faker + chrome-fingerprints port) --------
+#
+# Botright generated the fingerprint at launch time: it picked one real Chrome
+# profile from chrome-fingerprints, then fed the UA + Client Hints into context
+# options and CDP. Kahin attaches to an already-running Chrome, so the same
+# profile is applied through Emulation.* plus an init script instead.
+
+_FP_GENERATOR: Any = None
+
+
+def chrome_fingerprint(index: int | None = None) -> dict[str, Any]:
+    """Return one real Chrome fingerprint profile as a plain dict.
+
+    index selects a row deterministically; None draws at random.
+    chrome-fingerprints treats index 0 as random, so callers use 1-based
+    indexes. The dataset decompresses once (about 2s) and is then cached.
+    """
+    global _FP_GENERATOR
+    try:
+        from chrome_fingerprints import FingerprintGenerator
+    except ImportError as exc:  # pragma: no cover - install-time guard
+        raise RuntimeError(
+            "chrome-fingerprints is not installed in this venv; run "
+            "uv pip install 'chrome-fingerprints==1.1'"
+        ) from exc
+    if _FP_GENERATOR is None:
+        _FP_GENERATOR = FingerprintGenerator()
+    from dataclasses import asdict
+
+    return asdict(_FP_GENERATOR.get_fingerprint(index))
+
+def align_fingerprint_version(fp: dict[str, Any], version: str) -> dict[str, Any]:
+    """Rewrite a profile's Chrome version to the running engine's version.
+
+    chrome-fingerprints was collected on older Chrome builds. Keeping a 2023
+    UA on a 2026 binary is a louder signal than a stale GPU string, so the
+    caller can pin UA, Client Hints and brand versions to the real product
+    version while leaving platform, screen, timezone and GPU intact.
+    """
+    aligned = copy.deepcopy(fp)
+    nav = aligned["navigator"]
+    major = version.split(".")[0]
+
+    def swap(text: str) -> str:
+        return re.sub(r"Chrome/[0-9]+(?:\.[0-9]+)*", f"Chrome/{version}", text)
+
+    nav["user_agent"] = swap(nav["user_agent"])
+    nav["app_version"] = swap(nav["app_version"])
+    nav["full_version"] = version
+    for entry in nav["full_version_list"]:
+        brand = entry.get("brand", "")
+        if "Chrome" in brand or "Chromium" in brand:
+            entry["version"] = version
+    for entry in nav["brands"]:
+        brand = entry.get("brand", "")
+        if "Chrome" in brand or "Chromium" in brand:
+            entry["version"] = major
+    return aligned
+
+
+
+def fingerprint_summary(fp: dict[str, Any]) -> dict[str, Any]:
+    """Compact, human-readable view of a fingerprint profile."""
+    nav = fp["navigator"]
+    screen = fp["screen"]
+    webgl = fp["webgl"]
+    return {
+        "user_agent": nav["user_agent"],
+        "platform": nav["platform"]["name"],
+        "platform_version": nav["platform"]["version"],
+        "brands": nav["brands"],
+        "hardware_concurrency": fp["hardware_concurrency"],
+        "device_memory": fp["device_memory"],
+        "do_not_track": fp["do_not_track"],
+        "screen": {
+            key: screen[key]
+            for key in (
+                "width",
+                "height",
+                "avail_width",
+                "avail_height",
+                "color_depth",
+                "pixel_depth",
+                "avail_left",
+                "avail_top",
+                "device_pixel_ratio",
+            )
+        },
+        "webgl": {"vendor": webgl["unmasked_vendor"], "renderer": webgl["unmasked_renderer"]},
+        "plugins": len(fp["plugins"]),
+        "fonts": len(fp["fonts"]),
+    }
+
+
+def fingerprint_ua_override(
+    fp: dict[str, Any], *, locale: str = "en-US", mobile: bool | None = None
+) -> dict[str, Any]:
+    """CDP setUserAgentOverride payload built from the profile itself."""
+    nav = fp["navigator"]
+    platform = nav["platform"]
+    return {
+        "userAgent": nav["user_agent"],
+        "acceptLanguage": locale,
+        "platform": _NAV_HINTS_PLATFORM.get(platform["name"], platform["name"]),
+        "userAgentMetadata": {
+            "brands": nav["brands"],
+            "fullVersionList": nav["full_version_list"],
+            "fullVersion": nav["full_version"],
+            "platform": platform["name"],
+            "platformVersion": platform["version"],
+            "architecture": platform["architecture"],
+            "model": platform["model"],
+            "mobile": bool(mobile),
+            "bitness": platform["bitness"],
+            "wow64": bool(platform.get("wow64", False)),
+        },
+    }
+
+
+def fingerprint_js(fp: dict[str, Any], *, locale: str = "en-US") -> str:
+    """Init script that pins the JS-visible surface of a fingerprint profile.
+
+    CDP covers UA, Client Hints, screen metrics and locale; this script covers
+    what Emulation has no command for. Properties are defined with getters so
+    page code that re-reads them keeps seeing the same values.
+    """
+    nav = fp["navigator"]
+    screen = fp["screen"]
+    webgl = fp["webgl"]
+    payload = {
+        "userAgent": nav["user_agent"],
+        "appVersion": nav["app_version"],
+        "appName": nav["app_name"],
+        "product": nav["product"],
+        "vendor": nav["vendor"],
+        "platform": _NAV_HINTS_PLATFORM.get(nav["platform"]["name"], nav["platform"]["name"]),
+        "language": locale,
+        "languages": [locale, locale.split("-")[0]],
+        "pdfViewerEnabled": bool(nav["pdf_viewer_enabled"]),
+        "hardwareConcurrency": fp["hardware_concurrency"],
+        "deviceMemory": fp["device_memory"],
+        "doNotTrack": "1" if fp["do_not_track"] else None,
+        "screen": {
+            "width": screen["width"],
+            "height": screen["height"],
+            "availWidth": screen["avail_width"],
+            "availHeight": screen["avail_height"],
+            "colorDepth": screen["color_depth"],
+            "pixelDepth": screen["pixel_depth"],
+            "availLeft": screen["avail_left"],
+            "availTop": screen["avail_top"],
+            "outerWidth": screen["width"],
+            "outerHeight": screen["height"],
+        },
+        "devicePixelRatio": screen["device_pixel_ratio"],
+        "webglVendor": webgl["unmasked_vendor"],
+        "webglRenderer": webgl["unmasked_renderer"],
+    }
+    return (
+        "(() => {\n"
+        "  const fp = " + json.dumps(payload, ensure_ascii=False) + ";\n"
+        "  const def = (target, prop, value) => {\n"
+        "    try { Object.defineProperty(target, prop, {get: () => value, configurable: true}); } catch (e) {}\n"
+        "  };\n"
+        "  def(Navigator.prototype, 'userAgent', fp.userAgent);\n"
+        "  def(Navigator.prototype, 'appVersion', fp.appVersion);\n"
+        "  def(Navigator.prototype, 'appName', fp.appName);\n"
+        "  def(Navigator.prototype, 'product', fp.product);\n"
+        "  def(Navigator.prototype, 'vendor', fp.vendor);\n"
+        "  def(Navigator.prototype, 'platform', fp.platform);\n"
+        "  def(Navigator.prototype, 'language', fp.language);\n"
+        "  def(Navigator.prototype, 'languages', fp.languages);\n"
+        "  def(Navigator.prototype, 'pdfViewerEnabled', fp.pdfViewerEnabled);\n"
+        "  def(Navigator.prototype, 'hardwareConcurrency', fp.hardwareConcurrency);\n"
+        "  def(Navigator.prototype, 'deviceMemory', fp.deviceMemory);\n"
+        "  def(Navigator.prototype, 'doNotTrack', fp.doNotTrack);\n"
+        "  def(Navigator.prototype, 'webdriver', false);\n"
+        "  def(Screen.prototype, 'width', fp.screen.width);\n"
+        "  def(Screen.prototype, 'height', fp.screen.height);\n"
+        "  def(Screen.prototype, 'availWidth', fp.screen.availWidth);\n"
+        "  def(Screen.prototype, 'availHeight', fp.screen.availHeight);\n"
+        "  def(Screen.prototype, 'colorDepth', fp.screen.colorDepth);\n"
+        "  def(Screen.prototype, 'pixelDepth', fp.screen.pixelDepth);\n"
+        "  def(Screen.prototype, 'availLeft', fp.screen.availLeft);\n"
+        "  def(Screen.prototype, 'availTop', fp.screen.availTop);\n"
+        "  def(window, 'devicePixelRatio', fp.devicePixelRatio);\n"
+        "  def(window, 'outerWidth', fp.screen.outerWidth);\n"
+        "  def(window, 'outerHeight', fp.screen.outerHeight);\n"
+        "  const patchGL = (proto) => {\n"
+        "    if (!proto) return;\n"
+        "    const original = proto.getParameter;\n"
+        "    proto.getParameter = function (p) {\n"
+        "      if (p === 37445 || p === 7936) return fp.webglVendor;\n"
+        "      if (p === 37446 || p === 7937) return fp.webglRenderer;\n"
+        "      return original.apply(this, arguments);\n"
+        "    };\n"
+        "  };\n"
+        "  patchGL(window.WebGLRenderingContext && WebGLRenderingContext.prototype);\n"
+        "  patchGL(window.WebGL2RenderingContext && WebGL2RenderingContext.prototype);\n"
+        "  return true;\n"
+        "})()"
+    )
+
+
+def fingerprint_probe_js() -> str:
+    """Measurement probe used to verify what the page actually reports."""
+    return (
+        "(() => {\n"
+        "  let gl = null;\n"
+        "  try {\n"
+        "    const canvas = document.createElement('canvas');\n"
+        "    gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');\n"
+        "  } catch (e) {}\n"
+        "  return {\n"
+        "    userAgent: navigator.userAgent,\n"
+        "    appVersion: navigator.appVersion,\n"
+        "    platform: navigator.platform,\n"
+        "    language: navigator.language,\n"
+        "    languages: navigator.languages,\n"
+        "    hardwareConcurrency: navigator.hardwareConcurrency,\n"
+        "    deviceMemory: navigator.deviceMemory,\n"
+        "    doNotTrack: navigator.doNotTrack,\n"
+        "    webdriver: navigator.webdriver,\n"
+        "    screen: {\n"
+        "      width: screen.width, height: screen.height,\n"
+        "      availWidth: screen.availWidth, availHeight: screen.availHeight,\n"
+        "      colorDepth: screen.colorDepth, pixelDepth: screen.pixelDepth,\n"
+        "      availLeft: screen.availLeft, availTop: screen.availTop\n"
+        "    },\n"
+        "    devicePixelRatio: window.devicePixelRatio,\n"
+        "    webgl: gl ? {vendor: gl.getParameter(37445), renderer: gl.getParameter(37446)} : null\n"
+        "  };\n"
+        "})()"
+    )
+
+
 
 
 def _ease_out_quad(n: float) -> float:

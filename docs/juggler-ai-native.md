@@ -565,7 +565,7 @@ gerekirse DOM snapshot/selector ile hedef alanı daraltın.
 Stealth CI kapısı: `KAHIN_REQUIRE_STEALTH=1` altında audit ratio ≥ 0.8 ve
 identity rotasyonu tam fingerprint özetini değiştirmek zorundadır;
 `scripts/stealth-regression.py` drift-watcher'ı sabitlenmiş
-`camoufox-harness/tests/perf/stealth-baseline.json` ile karşılaştırır
+`camoufox-harness/perf/stealth-baseline.json` ile karşılaştırır
 (0 = temiz, 1 = yeni leak, 2 = ortam; baseline yalnızca
 `KAHIN_UPDATE_BASELINE=1` ile yeniden yazılır).
 
@@ -636,7 +636,7 @@ gerekirse `kahin_error_decode` ve `kahin_get_dependencies` kullan.
   in-flight olabilir, stdin işleme browser yanıtını asla bloklamaz; IPC
   sözleşmesi (id-matching, event forwarding, timeouts, death detection)
   değişmez. N=20 `Runtime.evaluate` concurrency probe'u
-  `camoufox-harness/tests/perf/concurrency.md`'dedir (paralel duvar
+  `camoufox-harness/perf/concurrency.md`'dedir (paralel duvar
   56.89 → 8.71 ms, ratio 1.314 → 3.281).
 - `kahin_engine_stats` `top_slow` değeri ortalama süreye göre en yavaş 10
   araçla sınırlıdır; tracker process-genelidir, bu yüzden tek bir hızlı

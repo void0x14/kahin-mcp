@@ -44,11 +44,31 @@ PATCHES: list[tuple[int, list[tuple[str, str]]]] = [
                 "if(this.profileCreationInProgress){return}this.profileCreationInProgress=true;",
                 "this.profileCreationInProgress=false;",
             ),
+            (
+                '?disabled="${isGlicVersion()||this.profileState.hasEnterpriseLabel}" required',
+                '?disabled="${false}"',
+            ),
+            (
+                '.disabled="${this.pickerButtonsDisabled_}"',
+                '.disabled="${false}"',
+            ),
+            (
+                '?disabled="${this.pickerButtonsDisabled_}"',
+                '?disabled="${false}"',
+            ),
+            (
+                'if(step===ProfileCreationSteps.LOCAL_PROFILE_CUSTOMIZATION){this.profileCreationInProgress=false;this.initializeNewProfileThemeInfo_().then((()=>this.manageProfilesBrowserProxy_.continueWithoutAccount(this.newProfileThemeInfo.color)));return}',
+                'if(step===ProfileCreationSteps.LOCAL_PROFILE_CUSTOMIZATION){this.profileCreationInProgress=false;this.initializeNewProfileThemeInfo_().then((()=>{this.manageProfilesBrowserProxy_.continueWithoutAccount(this.newProfileThemeInfo.color);this.currentRoute_=Routes.MAIN;document.title=this.getDocumentTitle_("mainView");this.$.viewManager.switchView("mainView","fade-in","no-animation")}));return}',
+            ),
         ],
     ),
     (
         23253,
         [
+            (
+                'openManageProfileSettingsSubPage(profilePath){chrome.send("openManageProfileSettingsSubPage",[profilePath])}',
+                "openManageProfileSettingsSubPage(profilePath){}",
+            ),
             (
                 "onSignInClick_(){assert(!this.profileCreationInProgress);this.profileCreationInProgress=true;",
                 "onSignInClick_(){this.profileCreationInProgress=false;",
@@ -56,6 +76,40 @@ PATCHES: list[tuple[int, list[tuple[str, str]]]] = [
             (
                 '?disabled="${this.profileCreationInProgress}"',
                 '?disabled="${false}"',
+            ),
+            (
+                '?disabled="${!this.isProfileStateInitialized_}"',
+                '?disabled="${false}"',
+            ),
+        ],
+    ),
+    (
+        23356,
+        [
+            (
+                '?disabled="${this.isDoneButtonDisabled_()}"',
+                '?disabled="${false}"',
+            ),
+            (
+                '?disabled="${this.hasEnterpriseLabel}"',
+                '?disabled="${false}"',
+            ),
+            (
+                'required spellcheck="false"',
+                'spellcheck="false"',
+            ),
+        ],
+    ),
+    (
+        23357,
+        [
+            (
+                "isDoneButtonDisabled_(){return!this.profileName_||!this.$.nameInput.validate()}",
+                "isDoneButtonDisabled_(){return false}",
+            ),
+            (
+                "onDoneCustomizationClick_(){this.profileCustomizationBrowserProxy_.done(this.profileName_)}",
+                'onDoneCustomizationClick_(){this.profileCustomizationBrowserProxy_.done((this.profileName_||"").trim()||loadTimeData.getString("profileName")||"Person")}',
             ),
         ],
     ),

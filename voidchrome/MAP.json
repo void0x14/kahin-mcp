@@ -42,7 +42,7 @@
     "Runtime hata/ozellik analizinde ONCE canli dinamik olcum (sudo gdb), sonra nokta atisi statik."
   ],
   "total_groups": 15,
-  "total_patches": 132,
+  "total_patches": 134,
   "groups": [
     {
       "file": "GerçekTarayıcıdaGerçekIncognitoModu.json",
@@ -75,7 +75,7 @@
       "file": "WhoUsingChromePenceresi.json",
       "name": "WhoUsingChromePenceresi",
       "target": "/opt/google/chrome/chrome",
-      "count": 9,
+      "count": 11,
       "notes": "Who's using Chrome? (Profile Picker) sifir kilit ve cokme korumali yama: force_signin_profile_locked kaldirilir, openManageProfileSettingsSubPage tarayici acmaz, ayni adimda tekrar selectNewAccount SIGTRAP (0xf478f13) ko",
       "patches": [
         {
@@ -130,6 +130,18 @@
           "offset": "0xf4779e8",
           "va": "0xf4789e8",
           "len": 6,
+          "why": ""
+        },
+        {
+          "offset": "0xf4741e2",
+          "va": "0xf4751e2",
+          "len": 5,
+          "why": ""
+        },
+        {
+          "offset": "0xf474c1b",
+          "va": "0xf475c1b",
+          "len": 5,
           "why": ""
         }
       ]

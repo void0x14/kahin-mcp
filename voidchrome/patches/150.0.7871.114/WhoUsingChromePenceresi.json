@@ -73,6 +73,22 @@
    "original": "0f842c040000",
    "replacement": "0f8413040000",
    "neden": "ProfileManagementFlowController step timer (0xf4789d0): [rdi+0x28]==0 iken ud2 SIGTRAP (0xf478e1b) yerine epilogdan (0xf478e01) temiz doner."
+  },
+  {
+   "offset": 256328162,
+   "offset_hex": "0xf4741e2",
+   "va": "0xf4751e2",
+   "original": "ba01000000",
+   "replacement": "ba00000000",
+   "neden": "ContinueWithoutAccount (0xf475120): is_hidden=0, is_ephemeral=0 ile kalici yerel profil hemen olusturulur."
+  },
+  {
+   "offset": 256330779,
+   "offset_hex": "0xf474c1b",
+   "va": "0xf475c1b",
+   "original": "e910510000",
+   "replacement": "c390909090",
+   "neden": "ContinueWithoutAccount geri cagrisi (0xf475bc0): yeni tarayici penceresi ve kilitli Welcome! (chrome://profile-customization) dialogunu acmadan doner."
   }
  ]
 }

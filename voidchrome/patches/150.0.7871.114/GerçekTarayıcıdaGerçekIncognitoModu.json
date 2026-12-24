@@ -1,0 +1,30 @@
+{
+ "surum": "150.0.7871.114",
+ "notlar": "CDP Target.createBrowserContext ile izole/mavi non-primary Devtools::BrowserContext acilmasini tasarimsal olarak sifira indirir; tum denemeleri sessizce tarayicinin kendi gercek Incognito (profile::primary_otr) moduna yonlendirir, tekrar cagrida AddObservation ud2 cokmesini onler ve disposeBrowserContext/disposeOnDetach cagrisinin gercek Incognito pencerelerini kapatmasini/cokertmesini (0xf7811d6 SIGSEGV) engeller.",
+ "patches": [
+  {
+   "offset": 260073411,
+   "offset_hex": "0xf8067c3",
+   "va": "0xf8077c3",
+   "original": "e82801a8f7",
+   "replacement": "e8a8ffa7f7",
+   "neden": "DevToolsBrowserContextManager::CreateBrowserContext: OTRProfileID::CreateUniqueForDevTools() (0x72878f0) yerine OTRProfileID::PrimaryID() (0x7287770, profile::primary_otr) cagirir."
+  },
+  {
+   "offset": 260073475,
+   "offset_hex": "0xf806803",
+   "va": "0xf807803",
+   "original": "41807f17007917488b7dc848beffffffffffffff7f482375d8e8df250ff449bc00000000fcffffff4d8b7e184983c718488d7b304c89f6e8315586f54883c3684889df4c89fee872fd22f8",
+   "replacement": "4d8b7e184983c718488d7b684c89fee8690f23f84839d0740b483b437074054c89f0eb5b488d7b304c89f6e83d5586f5488d7b684c89fee881fd22f849bc00000000fcffffff9090909090",
+   "neden": "DevToolsBrowserContextManager::CreateBrowserContext: PrimaryID SSO oldugu icin olu free blogu yerine otr_profiles_.find(unique_id) (0x7a38780) ekler; kayit varsa AddObservation(0x506cd70) tekrar cagrisi/ud2 cokmesi atlanip mevcut primary_otr donulur."
+  },
+  {
+   "offset": 260074325,
+   "offset_hex": "0xf806b55",
+   "va": "0xf807b55",
+   "original": "4c8b60184c8dad70ffffff",
+   "replacement": "e995000000909090909090",
+   "neden": "DevToolsBrowserContextManager::DisposeBrowserContext: gecerli primary_otr context bulundugunda pencereleri kapatip DestroyOTRProfileWhenAppropriateWithTimeout (0xf7811d6 SIGSEGV) cagirmadan dogrudan callback(true, \"\") basari yoluna (0xf807bef) atlar; gecersiz ID icin hata kontrati korunur."
+  }
+ ]
+}

@@ -41,9 +41,36 @@
     "Chrome'da --disable-gpu ve --user-data-dir yasak; gercek acik Chrome 127.0.0.1:9222 uzerinden kullanilir.",
     "Runtime hata/ozellik analizinde ONCE canli dinamik olcum (sudo gdb), sonra nokta atisi statik."
   ],
-  "total_groups": 12,
-  "total_patches": 116,
+  "total_groups": 14,
+  "total_patches": 123,
   "groups": [
+    {
+      "file": "GerçekTarayıcıdaGerçekIncognitoModu.json",
+      "name": "GerçekTarayıcıdaGerçekIncognitoModu",
+      "target": "/opt/google/chrome/chrome",
+      "count": 3,
+      "notes": "CDP Target.createBrowserContext ile izole/mavi non-primary Devtools::BrowserContext acilmasini tasarimsal olarak sifira indirir; tum denemeleri sessizce tarayicinin kendi gercek Incognito (profile::primary_otr) moduna yo",
+      "patches": [
+        {
+          "offset": "0xf8067c3",
+          "va": "0xf8077c3",
+          "len": 5,
+          "why": ""
+        },
+        {
+          "offset": "0xf806803",
+          "va": "0xf807803",
+          "len": 75,
+          "why": ""
+        },
+        {
+          "offset": "0xf806b55",
+          "va": "0xf807b55",
+          "len": 11,
+          "why": ""
+        }
+      ]
+    },
     {
       "file": "cerez_duz_yazim.json",
       "name": "cerez_duz_yazim",
@@ -89,6 +116,39 @@
           "va": "0x52718b0",
           "len": 3,
           "why": "KONTROL KANALI: IsRemoteDebuggingAllowed (varsayilan profil + politika) engeli kaldirilir."
+        }
+      ]
+    },
+    {
+      "file": "indirme_klasor.json",
+      "name": "indirme_klasor",
+      "target": "/opt/google/chrome/chrome",
+      "count": 4,
+      "notes": "CDP Browser.setDownloadBehavior (Playwright/Kahin) DevToolsDownloadManagerDelegate'i devraldiginda bos no-op (ret) olan ShowDownloadInShell ve OpenDownload cagrilarini gercek proxy ChromeDownloadManagerDelegate'e yonlend",
+      "patches": [
+        {
+          "offset": "0x8b2e250",
+          "va": "0x8b2f250",
+          "len": 60,
+          "why": "DownloadManagerImpl::OpenDownload (DownloadManager*): DevToolsDownloadManagerDelegate aktifken proxy ChromeDownloadManagerDelegate::OpenDown"
+        },
+        {
+          "offset": "0x8b2e290",
+          "va": "0x8b2f290",
+          "len": 60,
+          "why": "DownloadManagerImpl::OpenDownload (DownloadItemImplDelegate* thunk): DevToolsDownloadManagerDelegate aktifken proxy ChromeDownloadManagerDel"
+        },
+        {
+          "offset": "0x8b2e2d0",
+          "va": "0x8b2f2d0",
+          "len": 60,
+          "why": "DownloadManagerImpl::ShowDownloadInShell (DownloadManager*): DevToolsDownloadManagerDelegate aktifken proxy ChromeDownloadManagerDelegate::S"
+        },
+        {
+          "offset": "0x8b2e310",
+          "va": "0x8b2f310",
+          "len": 60,
+          "why": "DownloadManagerImpl::ShowDownloadInShell (DownloadItemImplDelegate* thunk): DevToolsDownloadManagerDelegate aktifken proxy ChromeDownloadMan"
         }
       ]
     },

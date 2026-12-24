@@ -1,0 +1,78 @@
+{
+ "surum": "150.0.7871.114",
+ "notlar": "Who's using Chrome? (Profile Picker) sifir kilit ve cokme korumali yama: force_signin_profile_locked kaldirilir, openManageProfileSettingsSubPage tarayici acmaz, ayni adimda tekrar selectNewAccount SIGTRAP (0xf478f13) kokten giderilir ve kapaliysa yerel picker penceresi acilir.",
+ "patches": [
+  {
+   "offset": 105195632,
+   "offset_hex": "0x6452870",
+   "va": "0x6453870",
+   "original": "554889",
+   "replacement": "31c0c3",
+   "neden": "ProfileAttributesEntryImpl::IsSigninRequired daima false doner (force_signin_profile_locked kaldirilir)."
+  },
+  {
+   "offset": 173172094,
+   "offset_hex": "0xa52657e",
+   "va": "0xa52757e",
+   "original": "7410",
+   "replacement": "eb10",
+   "neden": "HandleLaunchSelectedProfile: force-signin kilit diyalogu dali (0xa528ba0) atlanir."
+  },
+  {
+   "offset": 173172112,
+   "offset_hex": "0xa526590",
+   "va": "0xa527590",
+   "original": "807dc8000f848e010000",
+   "replacement": "85db0f854fffffff9090",
+   "neden": "HandleLaunchSelectedProfile: openManageProfileSettingsSubPage (ebx=1) tarayici penceresi acmadan doner."
+  },
+  {
+   "offset": 256343615,
+   "offset_hex": "0xf477e3f",
+   "va": "0xf478e3f",
+   "original": "0f84ca000000",
+   "replacement": "0f84b1000000",
+   "neden": "ProfileManagementFlowController step timer (0xf478e30): step==0 icin ud2 SIGTRAP yerine epilogdan temiz doner."
+  },
+  {
+   "offset": 256343630,
+   "offset_hex": "0xf477e4e",
+   "va": "0xf478e4e",
+   "original": "0f84be000000",
+   "replacement": "0f84a2000000",
+   "neden": "ProfileManagementFlowController step timer (0xf478e30): ayni adima tekrar giriste (current==next) ud2 SIGTRAP yerine epilogdan temiz doner."
+  },
+  {
+   "offset": 173177072,
+   "offset_hex": "0xa5278f0",
+   "va": "0xa5288f0",
+   "original": "554889e5bf0b0000005de991bfcc01",
+   "replacement": "e9ab02000090909090909090909090",
+   "neden": "HandleRecordSignInPromoImpression: 0xa528ba0 yardimcisina yonlendirir."
+  },
+  {
+   "offset": 173177760,
+   "offset_hex": "0xa527ba0",
+   "va": "0xa528ba0",
+   "original": "554889e54157415641554154534881ecf80000004989f64889fb64488b042528000000488945d0e814f8d5fb84c00f847d0500004c89f7e894acf2fb84c00f84",
+   "replacement": "554889e5534881ec2801000048833d5c9faa060075204889e34889dfbe05000000e8fa7ed2ff4889dfe802c0f4044889dfe88a7dd2ff4881c4280100005b5dc3",
+   "neden": "g_profile_picker_view kapaliysa ProfilePicker::Show(FromEntryPoint(5)) ile yerel Who's using Chrome? penceresini acar."
+  },
+  {
+   "offset": 256343854,
+   "offset_hex": "0xf477f2e",
+   "va": "0xf478f2e",
+   "original": "0f85fd000000",
+   "replacement": "0f85f2000000",
+   "neden": "ProfileManagementFlowController step timer (0xf478f20): adim uyusmazliginda ud2 SIGTRAP yerine epilogdan (0xf479026) temiz doner."
+  },
+  {
+   "offset": 256342504,
+   "offset_hex": "0xf4779e8",
+   "va": "0xf4789e8",
+   "original": "0f842c040000",
+   "replacement": "0f8413040000",
+   "neden": "ProfileManagementFlowController step timer (0xf4789d0): [rdi+0x28]==0 iken ud2 SIGTRAP (0xf478e1b) yerine epilogdan (0xf478e01) temiz doner."
+  }
+ ]
+}

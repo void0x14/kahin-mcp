@@ -1,11 +1,10 @@
-// VoidChrome native --agent mode module (AGENTM01).
-// Separates agent VoidChrome from human VoidChrome structurally inside the binary:
-// - Own DIR_USER_DATA (<pw_dir>/.config/google-chrome-agent)
-// - Own fixed CDP port (9333, overrides --remote-debugging-port)
-// - Own process name (void-agent via PR_SET_NAME)
+// VoidChrome --agent mode.
+// - Own user data dir (<pw_dir>/.config/google-chrome-agent)
+// - Own CDP port (9333)
+// - Own process name (agent)
 // - Single allowed profile: amelelerin-profili-agent (Profile 23)
-// - Profile CRUD (create/delete/rename/avatar/picker) disabled natively
-// - /json/who/* restricted to read-only list + open(Profile 23)
+// - Profile create/delete/rename/avatar/picker blocked
+// - /json/who/* limited to list + open(Profile 23)
 
 #include <stddef.h>
 #include <stdint.h>
@@ -471,7 +470,7 @@ extern "C" int agent_is_active() {
   if (s >= 0) return s;
   s = DetectAgentFlag();
   if (s == 1) {
-    static const char kProcName[] = "void-agent";
+    static const char kProcName[] = "agent";
     Sys5(kSysPrctl, kPrSetName, reinterpret_cast<long>(kProcName), 0, 0, 0);
   }
   __atomic_store_n(&g_agent_state, s, __ATOMIC_RELEASE);
@@ -562,7 +561,7 @@ extern "C" int agent_on_json_request(void* handler, int32_t conn_id, const void*
   }
 
   static const char kLocked[] =
-      "{\"ok\":false,\"native\":true,\"error\":\"agent_mode_locked\"}";
+      "{\"ok\":false,\"native\":true,\"error\":\"yasak\"}";
   SendHttpJson(handler, conn_id, 403, kLocked, sizeof(kLocked) - 1);
   return 1;
 }

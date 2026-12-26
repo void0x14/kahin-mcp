@@ -51,49 +51,26 @@ VoidChrome + `engine="external"` aşaması, Kahin'in iki çekirdekli gelecek mim
 - [ ] **MV2 / MV3 Bağımsız Eklenti Eşitliği**: CRX imza/kısıt bypass'ı (`voidchrome/patches/security.json`) ve `kahin_extension_prepare` katmanı birleştirilerek, Manifest V2 ve Manifest V3 fark etmeksizin aynı eklenti paketinin hem Chrome (VoidChrome) hem Firefox (Mirage) üzerinde ek sürtünmesiz çalışması.
 - [ ] **Native Davranışsal Kinematik (Yerleşik Giriş Motoru)**: `Input.dispatchMouseEvent` / klavye / scroll olaylarının `0ms` ışınlanma veya sabit `dt` üretmeden doğrudan native/yerleşik katmanda insani hareket eğrileri, ivmelenme, mikro-sapma ve doğal zamanlama ile işlenmesi (sıfır sürtünme, sıfır harici betik bağımlılığı).
 
-## `--agent` Argümanı (Native Tek-Profil Ajan Modu)
+## `--agent` Argümanı
 
-`--agent`, VoidChrome'u insan oturumundan tasarımsal/native olarak ayrı bir süreç, ayrı veri kökü ve ayrı kontrol portunda çalıştıran komut satırı argümanıdır. Sandbox veya sonradan eklenmiş bir izolasyon yaması değildir; Chromium'un veri kökü, tek-örnek kilidi, CDP portu ve profil yönetimi doğrudan `--agent` bayrağına göre ayrışır.
+`--agent`, VoidChrome'u insanın Chrome'undan tamamen ayrı çalıştırır.
+Ajan yalnız `amelelerin-profili-agent` (`Profile 23`) profilini görür ve kullanır.
 
-| Özellik | Normal (İnsan Modu) | `--agent` (Ajan Modu) |
+| Ne | Normal (Sen) | `--agent` (Ajan) |
 |---|---|---|
-| Veri kökü (`DIR_USER_DATA`) | `~/.config/google-chrome` | `~/.config/google-chrome-agent` |
-| İzin verilen profil | Kullanıcının tüm profilleri | Yalnızca `amelelerin-profili-agent` (`Profile 23`) |
-| Diğer profillere erişim | Normal | Tasarımsal olarak yok (`Local State` ve `ProfileAttributesStorage` içinde bulunmaz; `--user-data-dir`, `HOME`, `XDG_CONFIG_HOME`, `CHROME_USER_DATA_DIR`, `--profile-directory` geçersiz kılınır) |
-| Profil CRUD & seçici | Açık | Kapalı: yeni profil oluşturma, silme, ad/avatar değiştirme ve `chrome://profile-picker` native olarak devre dışı |
-| `/json/who/*` kontrol ucu | Tüm profillerde tam yetki | `list` yalnız `amelelerin-profili-agent` döner; `open` yalnız onu kabul eder; `create`, `delete`, `rename`, `update`, `picker` `403 agent_mode_locked` döner |
-| `file://` insan profili erişimi | Normal | `FileURLLoaderFactory` içindeki 4 `FileURLToFilePath` çağrısı normalize + `O_PATH`/`/proc/self/fd` symlink çözümünden sonra `~/.config/google-chrome` altına inen yolları `net::ERR_INVALID_URL` ile keser; `~/.config/google-chrome-agent` erişimi açık kalır |
-| CDP portu | Varsayılan `9222` (`--remote-debugging-port=N` destekli) | Sabit `9333` (`--remote-debugging-port=9222` dahil ezilir) |
-| `SingletonLock` / `DevToolsActivePort` / `Crash Reports` | `~/.config/google-chrome/` altında | `~/.config/google-chrome-agent/` altında |
-| Süreç adı (`comm`) | `chrome` | `void-agent` (`PR_SET_NAME`; wrapper `argv[0]` değerini `"$0"` korur) |
-| Kapat / yeniden aç etkisi | Yalnız insan Chrome'u etkilenir | Yalnız ajanın `void-agent` süreci etkilenir; insanın `9222` / `chrome` oturumu kapanmaz |
-
-### Bileşenler ve Yönetim (`AGENTM01`)
-
-- Kaynak ve bağlayıcı: [`voidchrome/agent_mode/agent_native.cc`](../voidchrome/agent_mode/agent_native.cc), [`agent_trampoline.S`](../voidchrome/agent_mode/agent_trampoline.S), [`agent_link.py`](../voidchrome/agent_mode/agent_link.py) (`RX=0x11220000`, `RW=0x11230000`, 14 hook; `WHOUSE02` sonrası zincirlenir).
-- Durum / geri alma / uygulama:
-  ```bash
-  sudo python3 voidchrome/agent_mode/agent_link.py status --binary /opt/google/chrome/chrome
-  sudo python3 voidchrome/agent_mode/agent_link.py revert --binary /opt/google/chrome/chrome
-  sudo python3 voidchrome/agent_mode/agent_link.py apply  --binary /opt/google/chrome/chrome
-  ```
-- `who_link.py`, `apply`/`revert` sırasında `AGENTM01` modülünü otomatik geri alıp yeniden takar.
-- `hotpatch.py --disk-only status all` çalıştırıldığında `AGENTM01` aktifken `0x05270090`, `0x05270140` ve `0x05271811` için `mismatch: 3` görünür; `agent_link.py revert` sonrası `0` olur.
-
-### Kullanım
+| Klasör | `~/.config/google-chrome` | `~/.config/google-chrome-agent` |
+| Profil | Tüm profiller | Yalnız `amelelerin-profili-agent` (`Profile 23`) |
+| Port | `9222` | `9333` |
+| Süreç adı | `chrome` | `agent` |
+| Başka profil aç/sil/ad değiştir/yeni aç | Açık | Kapalı |
+| Başka profil dosyasını okuma (`file://`) | Açık | Kapalı |
+| Kapatıp yeniden açma | Yalnız seninki kapanır | Yalnız ajanınki kapanır |
 
 ```bash
-# Ajan tarayıcısını başlat (insan Chrome'u 9222'de çalışmaya devam eder)
 /opt/google/chrome/google-chrome --agent
-# veya wrapper'sız doğrudan:
 /opt/google/chrome/chrome --agent
-
-# Ajan CDP ucu (insan 9222'den bağımsız)
-curl -s http://127.0.0.1:9333/json/version
 curl -s http://127.0.0.1:9333/json/who/list
 ```
 
-### Tasarım Sınırı (Şeffaf Not)
-
-- Bu özellik **VoidChrome binary/uygulama katmanında** tasarımsal ayrım sağlar: ajan tarayıcısı içinden (`ProfileManager`, CDP, `/json/who/*`, `chrome://profile-picker`, `file://`, `--user-data-dir`, `--profile-directory`, `HOME`/`XDG`) insan profillerine erişilemez, okunamaz veya müdahale edilemez.
-- Aynı Linux kullanıcısı (`void0x14`) altında keyfi kabuk komutu çalıştıran bir süreç işletim sistemi düzeyinde aynı UID'ye sahip diğer dosya ve PID'lere erişebilir (ör. `ps`, `kill`, doğrudan diskten dosya okuma); OS düzeyi mutlak ayrım ayrı Linux UID hesabı gerektirir.
+- Yönetim: `sudo python3 voidchrome/agent_mode/agent_link.py status|apply|revert --binary /opt/google/chrome/chrome`
+- Not: Ajan aynı Linux kullanıcısı (`void0x14`) ile serbest shell çalıştırıyorsa işletim sistemi düzeyinde dosyaları okuyabilir; tam OS ayrımı için ayrı kullanıcı gerekir.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""VoidChrome native --agent mode ELF64 segment builder/linker (AGENTM01)."""
+"""VoidChrome --agent builder/linker."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from pathlib import Path
 
 AGENT_DIR = Path(__file__).resolve().parent
 DEFAULT_BIN = Path("/opt/google/chrome/chrome")
-MAGIC = b"AGENTM01"
+MAGIC = b"agent\x00\x00\x00"
 
 RX_VA = 0x11220000
 HDR_VA = RX_VA + 0x800

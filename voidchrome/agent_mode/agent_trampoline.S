@@ -1,4 +1,4 @@
-/* VoidChrome native --agent mode ABI wrappers (AGENTM01). */
+/* VoidChrome --agent wrappers. */
   .text
   .section .agent.text, "ax", @progbits
 

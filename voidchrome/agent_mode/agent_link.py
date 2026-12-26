@@ -14,10 +14,10 @@ AGENT_DIR = Path(__file__).resolve().parent
 DEFAULT_BIN = Path("/opt/google/chrome/chrome")
 MAGIC = b"agent\x00\x00\x00"
 
-RX_VA = 0x11220000
+RX_VA = 0x11280000
 HDR_VA = RX_VA + 0x800
 CODE_VA = RX_VA + 0x1000
-RW_VA = 0x11230000
+RW_VA = 0x11290000
 
 PT_LOAD = 1
 PT_PHDR = 6
@@ -243,6 +243,9 @@ def cmd_apply(binary: Path) -> int:
         raise RuntimeError(f"Binary size (0x{orig_size:x}) exceeds RX_VA (0x{RX_VA:x})")
 
     orig_phoff, orig_phnum, phdrs = _parse_phdrs(orig_data)
+    max_va_end = max(p["vaddr"] + p["memsz"] for p in phdrs if p["type"] == PT_LOAD)
+    if RX_VA < max_va_end:
+        raise RuntimeError(f"RX_VA 0x{RX_VA:x} overlaps existing PT_LOAD end 0x{max_va_end:x}")
     orig_map: dict[str, bytes] = {}
     on_json_chain_va = 0
     for name, va, length, _is_direct, _island_sym, _hook_sym, expected_hex in HOOKS:

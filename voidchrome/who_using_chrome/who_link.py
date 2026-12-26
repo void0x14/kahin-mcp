@@ -13,7 +13,7 @@ from pathlib import Path
 
 WHO_DIR = Path(__file__).resolve().parent
 AGENT_LINK_PY = WHO_DIR.parent / "agent_mode" / "agent_link.py"
-AGENT_HDR_OFF = 0x11220800
+AGENT_HDR_OFF = 0x11280800
 AGENT_MAGIC = b"agent\x00\x00\x00"
 DEFAULT_BIN = Path("/opt/google/chrome/chrome")
 MAGIC = b"WHOUSE02"

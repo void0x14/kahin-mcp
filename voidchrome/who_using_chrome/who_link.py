@@ -12,6 +12,9 @@ import tempfile
 from pathlib import Path
 
 WHO_DIR = Path(__file__).resolve().parent
+AGENT_LINK_PY = WHO_DIR.parent / "agent_mode" / "agent_link.py"
+AGENT_HDR_OFF = 0x11220800
+AGENT_MAGIC = b"AGENTM01"
 DEFAULT_BIN = Path("/opt/google/chrome/chrome")
 MAGIC = b"WHOUSE02"
 HOOK_VA = 0x0533A0D0
@@ -222,7 +225,18 @@ def cmd_status(binary: Path) -> int:
     return 0
 
 
+def _agent_active(binary: Path) -> bool:
+    try:
+        with binary.open("rb") as f:
+            f.seek(AGENT_HDR_OFF)
+            return f.read(8) == AGENT_MAGIC
+    except OSError:
+        return False
+
+
 def cmd_revert(binary: Path) -> int:
+    if _agent_active(binary) and AGENT_LINK_PY.is_file():
+        subprocess.run([sys.executable, str(AGENT_LINK_PY), "revert", "--binary", str(binary)], check=True)
     data = bytearray(binary.read_bytes())
     hdr = _read_hdr(data)
     if not hdr:
@@ -243,6 +257,9 @@ def cmd_revert(binary: Path) -> int:
 
 
 def cmd_apply(binary: Path) -> int:
+    had_agent = _agent_active(binary) and AGENT_LINK_PY.is_file()
+    if had_agent:
+        subprocess.run([sys.executable, str(AGENT_LINK_PY), "revert", "--binary", str(binary)], check=True)
     orig_data = bytearray(binary.read_bytes())
     if _read_hdr(orig_data):
         # Yeniden uygula: once temizle
@@ -322,6 +339,8 @@ def cmd_apply(binary: Path) -> int:
         f"[WHO] {binary}: UYGULANDI (rx={len(rx)}B rw={len(rw)}B hook=0x{hook_fn_va:x} "
         f"hook2=0x{hook2_fn_va:x} size={len(out)} phnum={new_phnum})"
     )
+    if had_agent:
+        subprocess.run([sys.executable, str(AGENT_LINK_PY), "apply", "--binary", str(binary)], check=True)
     return 0
 
 

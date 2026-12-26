@@ -9,6 +9,22 @@ mkdir -p "$xdg_app_dir"
 export CHROME_VERSION_EXTRA="stable"
 export GNOME_DISABLE_CRASH_DIALOG=SET_BY_GOOGLE_CHROME
 
+# Parse VoidChrome wrapper-level arguments (keep unknown Chrome flags untouched)
+_vc_args=()
+_vc_after_dd=0
+export VOIDCHROME_AGENT="${VOIDCHROME_AGENT:-0}"
+for _a in "$@"; do
+    if [ "$_vc_after_dd" = "0" ] && [ "$_a" = "--" ]; then
+        _vc_after_dd=1
+        _vc_args+=("$_a")
+    elif [ "$_vc_after_dd" = "0" ] && [ "$_a" = "--agent" ]; then
+        export VOIDCHROME_AGENT=1
+    else
+        _vc_args+=("$_a")
+    fi
+done
+set -- "${_vc_args[@]}"
+
 # VoidChrome Auto-GPU: zero-friction hardware/virtual-display GPU allocation & per-display profile
 VOIDGPU_EXTRA_ARGS=()
 _vg_disp="${WAYLAND_DISPLAY:-${DISPLAY:-}}"

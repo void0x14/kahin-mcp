@@ -1,0 +1,1055 @@
+{
+  "schema": "voidchrome-zemin-sigdb/v1",
+  "rules": [
+    {
+      "name": "ZEMIN_GOT_STRLEN",
+      "kind": "got",
+      "symbol": "strlen"
+    },
+    {
+      "name": "ZEMIN_GOT_CLOCK_GETTIME",
+      "kind": "got",
+      "symbol": "clock_gettime"
+    },
+    {
+      "name": "ZEMIN_GOT_MEMCMP",
+      "kind": "got",
+      "symbol": "memcmp"
+    },
+    {
+      "name": "ZEMIN_GOT_GETENV",
+      "kind": "got",
+      "symbol": "getenv"
+    },
+    {
+      "name": "ZEMIN_GOT_ENVIRON",
+      "kind": "got",
+      "symbol": "environ"
+    },
+    {
+      "name": "ZEMIN_GOT_MEMCPY",
+      "kind": "got",
+      "symbol": "memcpy"
+    },
+    {
+      "name": "ZEMIN_GOT_MEMSET",
+      "kind": "got",
+      "symbol": "memset"
+    },
+    {
+      "name": "ZEMIN_GOT_MEMMOVE",
+      "kind": "got",
+      "symbol": "memmove"
+    },
+    {
+      "name": "ZEMIN_GOTPLT_SNPRINTF",
+      "kind": "gotplt",
+      "symbol": "snprintf"
+    },
+    {
+      "name": "ZEMIN_GOTPLT_VSNPRINTF",
+      "kind": "gotplt",
+      "symbol": "vsnprintf"
+    },
+    {
+      "name": "ZEMIN_VA_OP_NEW",
+      "kind": "dynsym",
+      "symbol": "_Znwm"
+    },
+    {
+      "name": "ZEMIN_VA_OP_NEW_ARR",
+      "kind": "dynsym",
+      "symbol": "_Znam"
+    },
+    {
+      "name": "ZEMIN_VA_OP_DEL",
+      "kind": "dynsym",
+      "symbol": "_ZdlPv"
+    },
+    {
+      "name": "ZEMIN_VA_OP_DEL_SIZED",
+      "kind": "dynsym",
+      "symbol": "_ZdlPvm"
+    },
+    {
+      "name": "ZEMIN_VA_MALLOC",
+      "kind": "dynsym",
+      "symbol": "malloc"
+    },
+    {
+      "name": "ZEMIN_VA_FREE",
+      "kind": "dynsym",
+      "symbol": "free"
+    },
+    {
+      "name": "ZEMIN_VA_REALLOC",
+      "kind": "dynsym",
+      "symbol": "realloc"
+    },
+    {
+      "name": "ZEMIN_VA_CALLOC",
+      "kind": "dynsym",
+      "symbol": "calloc"
+    },
+    {
+      "name": "ZEMIN_VA_ASSOC_REMOTE_ENSURE_PROXY",
+      "kind": "masked_text",
+      "pat": "554889e541565348837f280075724889fbbf08000000e800000000488d0d000000004889084c8d15000000004c8d1d000000004c8d0d000000004889df31f631d231c94989c041524153e8000000004883c41084c074294c8b7308bf10000000e800000000488d0d000000004889084c897008488b7b28488943284885ff75055b415e5dc3be100000005b415e5de900000000cccccccccccccccccccccccccc554889e54157415641554154534881ecd8000000488b471048898508ffffff4885c00f84000000004d89cf89f308cb0fb6c241be02000000440f44f048c74710000000004c8b67184d85e448897dd04c894dc84c8945c00f840000000041bf01000000b801000000f0410fc14424083dffffff7f0f8400000000bf90030000e800000000f0450fc17c24084181ffffffff7f0f84000000004989c5488d05000000004883c01049894500b801000000f0410fc14424083dffffff7f4c8b7dc80f840000000041c74510000000004d896518488d050000000049894500488d0555",
+      "mask": "ffffffffffffffffffffffffffffffffffffffffffffff00000000ffffff00000000ffffffffffff00000000ffffff00000000ffffff00000000ffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffff00000000ffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffff00000000ffffffffffffffffffffffffffffffff00000000ffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffff00000000ffffffffffffffff",
+      "anchor_off": 147,
+      "anchor_len": 49
+    },
+    {
+      "name": "ZEMIN_VA_BIND_CANCEL_UNRETAINED",
+      "kind": "jt_to_target",
+      "target_pat": "554889e589f05dc3",
+      "target_mask": "ffffffffffffffff",
+      "anchor_off": 0,
+      "anchor_len": 8,
+      "stub_index": 2
+    },
+    {
+      "name": "ZEMIN_VA_BIND_DTOR_0X38",
+      "kind": "jt_to_target",
+      "target_pat": "554889e54885ff740bbe380000005de9000000005dc3",
+      "target_mask": "ffffffffffffffffffffffffffffffff00000000ffff",
+      "anchor_off": 0,
+      "anchor_len": 16,
+      "stub_index": 73
+    },
+    {
+      "name": "ZEMIN_VA_BIND_HOLDER_DTOR",
+      "kind": "masked_text",
+      "pat": "554889e55350488b1f4885db75074883c4085b5dc3f0ff0b75f4488b4310488d0d000000004829c148c1c9034881f92f6d00007744488d0d000000004839c8741c4889df4883c4085b5dffe0f0ff0f7515be08000000e800000000eb09488b7b304885ff75e6be500000004889df4883c4085b5de900000000670fb94002cccc4885ff744c554889e553504889fb488b7f3048b800000000fcffffff4821f8483b05000000007505e800000000488d7b2848c7433000000000e800000000be380000004889df4883c4085b5de900000000c3cccccccccccccccccccccccccccc554889e541574156534883ec284885ff0f84000000004889f34889fe48897dc048c745c800000000488b4708488d0d000000004839c8755d4c8d7dd04c89ffffd0488d7dc0e800000000bf18000000e8000000004989c6410fb60741880683f801755ac645d0038b45d841894608488b334c89334885f675240fb645d0a8fd7426488d7dc8e8000000004883c4285b415e415f5dc3670fb94002cc0f0b4889df",
+      "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffff00000000ffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffffff00000000ffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffffff",
+      "anchor_off": 308,
+      "anchor_len": 50
+    },
+    {
+      "name": "ZEMIN_VA_BIND_INVOKE_METHOD_0",
+      "kind": "jt_to_target",
+      "target_pat": "554889e54889f8488b4f20488b7f3048037828f6c1017515488d05000000004839c175065de9000000005dffe1488b07488b4c08ffebe1cccccccccccccccccc554889e54157415641554154534883ec784989fe488b4718488b58104885db0f85000000004c8975904d8baed00000004d8b6538498d5c24284889dfe8df4e97",
+      "target_mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "anchor_off": 42,
+      "anchor_len": 55,
+      "stub_index": 0
+    },
+    {
+      "name": "ZEMIN_VA_BUILD_COOKIE_LINE",
+      "kind": "masked_text",
+      "pat": "554889e54157415653504889fb0f57c00f110748c74710000000004c8b364c8b7e08eb124c89f74889dee8000000004981c6580100004d39fe75e94889d84883c4085b415e415f5dc3",
+      "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "anchor_off": 0,
+      "anchor_len": 43
+    },
+    {
+      "name": "ZEMIN_VA_CANONICAL_COOKIE_CREATE",
+      "kind": "masked_text",
+      "pat": "554889e54157415641554154534881ecb801000044894dd04c8945b84989d44989f74989fd8b45188945b0488b5d2048898d78ffffff48898dc8feffff0f57c04c8db520feffff410f290649c74610000000004c89f7e8000000004885db490f44de4c8db540feffff4c89f7e8000000004889df4c89f6e8000000004c896dc8",
+      "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffff00000000ffffffffffffff00000000ffffffff",
+      "anchor_off": 0,
+      "anchor_len": 87
+    },
+    {
+      "name": "ZEMIN_VA_CANONICAL_COOKIE_DELETE",
+      "kind": "masked_text",
+      "pat": "554889e553504889fb488d05000000004889074881c7e0000000e8000000004889dfe800000000be300100004889df4883c4085b5de900000000cccccccccccc554889e5415741564155415453504989d64889f34989ff488b4f304885c90f8400000000498b07498b57084829c248c1fa0448beabaaaaaaaaaaaaaa480faff2",
+      "mask": "ffffffffffffffffffffffff00000000ffffffffffffffffffffff00000000ffffffff00000000ffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "anchor_off": 58,
+      "anchor_len": 38
+    },
+    {
+      "name": "ZEMIN_VA_COMPLETION_STATUS_CTOR",
+      "kind": "masked_text",
+      "pat": "554889e54156534889fb89374531f64489770444887708e8000000004889431044887370448973784488b3800000004488b3f00000004488b3f80000004488b3fc0000004488b3000100000f57c00f1143180f1143214489b3040100004488b3080100004488b30c0100005b415e5dc3",
+      "mask": "ffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "anchor_off": 28,
+      "anchor_len": 84
+    },
+    {
+      "name": "ZEMIN_VA_COMPLETION_STATUS_DTOR",
+      "kind": "masked_text",
+      "pat": "554889e553504889fb80bff000000001740d807b700174154883c4085b5dc3",
+      "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "anchor_off": 0,
+      "anchor_len": 31
+    },
+    {
+      "name": "ZEMIN_VA_COOKIE_OPTS_MAKE_ALL",
+      "kind": "masked_text",
+      "pat": "554889e54889f80f57c00f11070f11471048b9030000000300000048894f040f11470cc6471c005dc3",
+      "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "anchor_off": 0,
+      "anchor_len": 41
+    },
+    {
+      "name": "ZEMIN_VA_COOKIE_PART_KEYS_DTOR",
+      "kind": "masked_text",
+      "pat": "554889e5415741565350807f180175544889fb4c8b374d85f674494c8b7b084c89f74d39fe74234983c7904d85ff745841807f3700783841807f1f00784c4d39f74d8d7f9075e4488b3b4c897308488b73104829fe4883c4085b415e415f5de9000000004883c4085b415e415f5dc3",
+      "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffff",
+      "anchor_off": 0,
+      "anchor_len": 96
+    },
+    {
+      "name": "ZEMIN_VA_GAIA_URLS_GET_INSTANCE",
+      "kind": "masked_text",
+      "pat": "554889e5415653488b1d000000004883fb0176084889d85b415e5dc3b90100000031c0f0480fb10d841bab0c7535bf00140000e8000000004889c34889c7e80000000048891d000000004885db7410488d3d0000000031f6e800000000ebb531dbebb1488b05000000004883f8017409488b1d00000000eb9be8000000004889c349beffffffffffffff7feb12e800000000488b05000000004883f80175d1e80000000031c94839d80f99c14c01f14829d8480f40c1483de70300007ecfbfe8030000e800000000ebc8cccccccccccc4883faff0f8500000000c34889f331c0488945b0488b55c0488bba28010000488982280100000f108200010000488982000100000f2945900f57c0488b8a100100000f11820801000048894da0488b8a180100004889821801000048894da88b8a20010000894db0c7822001000000000000488945b84885ff740abe10000000e800000000488d7d90e800000000bfa0030000e800000000488945c84889c7e800000000488b45c84c89a868030000bf",
+      "mask": "ffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffff00000000ffffff00000000ffffffffffffffff00000000ffffff00000000ffffffffffffffffff00000000ffffffffffffffffff00000000ffffff00000000ffffffffffffffffffffffffffffffff00000000ffffff00000000ffffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffff00000000ffffffffffff00000000ffffffffffffffff00000000ffffffffffffffffffffffff",
+      "anchor_off": 218,
+      "anchor_len": 119
+    },
+    {
+      "name": "ZEMIN_VA_GET_COOKIE_LIST_JT",
+      "kind": "jt_to_target",
+      "target_pat": "4889f8488b4f20488b7f3048037828f6c1017502ffe1554889e5488b07488b4c08ff5debefcccccccccccccccccccccc554889e5488b47605dc3",
+      "target_mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "anchor_off": 0,
+      "anchor_len": 58,
+      "stub_index": 81
+    },
+    {
+      "name": "ZEMIN_VA_GURL_CTOR_SV",
+      "kind": "masked_text",
+      "pat": "554889e54157415641554154534883ec384889fb0f57c00f110748c747100000000066c7471900004c8d6f200f280d000000000f114f200f114f300f114f400f114f5066c7476000000f114768488d0500000000488945a048897dc00f1145a848c745b8000000004c8d45a04889f74889d6ba0100000031c94d89e9e80f0300",
+      "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "anchor_off": 0,
+      "anchor_len": 47
+    },
+    {
+      "name": "ZEMIN_VA_GURL_DTOR",
+      "kind": "masked_text",
+      "pat": "554889e54156534889fb4c8b777048c74770000000004d85f6752e4c8b73684d85f6753c807b170078055b415e5dc3",
+      "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "anchor_off": 0,
+      "anchor_len": 47
+    },
+    {
+      "name": "ZEMIN_VA_HTTP_RESP_HDRS_CTOR",
+      "kind": "masked_text",
+      "pat": "554889e553504889fbc707000000000f57c00f1147080f1147180f114728b8ffffffff48894738e8000000008b7b38e8000000004889c348c1e8207470488b3d000000004885ff7432488b07488d0d000000004829c148c1c9034881f99f0000007745488d1500000000f6041102743889de4883c4085b5dff6030488d3de843",
+      "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffff00000000ffffffffffffffffffffffff00000000ffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffffff",
+      "anchor_off": 0,
+      "anchor_len": 40
+    },
+    {
+      "name": "ZEMIN_VA_IPR_CTOR",
+      "kind": "masked_text",
+      "pat": "554889e54157415641554154534881ec980800004d89cc448985b0f8ffff898db4f8ffff4989d64989f74889fb64488b042528000000488945d049bd00000000fcffffff488d0500000000488907488d0500000000488947084883c710e800000000488d0500000000488903488d050000000048894308488d05000000004889",
+      "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffff00000000ffffffffffffffffff00000000ffffff00000000ffffffffffff00000000ffffffffffffff00000000ffff",
+      "anchor_off": 0,
+      "anchor_len": 71
+    },
+    {
+      "name": "ZEMIN_VA_IPR_DTOR",
+      "kind": "masked_text",
+      "pat": "554889e54157415653504889fb488d0500000000488907488d050000000048894708488d0500000000488947104c8db7f00300004883bff00300000074084c89f7e8000000004c8dbb88040000488bbbb004000048c783b0040000000000004885ff740abe10000000e8000000004c89ffe8000000004c8dbb580400004c89ff",
+      "mask": "ffffffffffffffffffffffffffffffff00000000ffffffffffff00000000ffffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffff00000000ffffffffffffffffffff",
+      "anchor_off": 70,
+      "anchor_len": 36
+    },
+    {
+      "name": "ZEMIN_VA_IPR_ON_COMPLETE",
+      "kind": "masked_text",
+      "pat": "554889e54156534889f34989fe4881c728040000e800000000498bbe500400004889de5b415e5de900000000cccccccc554889e54883c7f85de900000000cccc554889e553504889fb4883c3f84889dfe800000000beb80400004889df4883c4085b5de900000000cccccccccccccccc554889e54883c7f85de900000000cccc",
+      "mask": "ffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffff00000000ffff",
+      "anchor_off": 0,
+      "anchor_len": 21
+    },
+    {
+      "name": "ZEMIN_VA_IPR_ON_COMPLETE_THUNK",
+      "kind": "masked_text",
+      "pat": "554889e54156534889f34989fe4881c720040000e800000000498bbe480400004889de5b415e5de900000000cccccccc554889e54883c7f05de900000000cccc554889e553504889fb4883c3f04889dfe800000000beb80400004889df4883c4085b5de900000000cccccccccccccccc554889e553504889fbe800000000bea0",
+      "mask": "ffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffff00000000ffff",
+      "anchor_off": 0,
+      "anchor_len": 21
+    },
+    {
+      "name": "ZEMIN_VA_IPR_ON_RECV_RESP",
+      "kind": "masked_text",
+      "pat": "554889e54157415641554154534881ecf800000048894dc0488955b84989f74989fc0f57c04c8dad60ffffff410f29450031c049894510488b06488b50184c89ef4c89e6e800000000498b442428488b58084c8db5e8feffff4c89f7e8000000004889df4c89ee4c89f2e8000000004c89f7e8000000004c89efe80000000049",
+      "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffff00000000ffffffff00000000ffffffff00000000ff",
+      "anchor_off": 0,
+      "anchor_len": 69
+    },
+    {
+      "name": "ZEMIN_VA_JS_INNER_METHOD_JT",
+      "kind": "jt_to_target",
+      "target_pat": "554889e54889f1488d5730488b4720488b77284889c75de900000000cccccccc554889e541574156534883ec284989f64889fb4c0332f6c3017408498b06488b5c18ff4c8d7dc84c89ff4889cee8000000004c89f74c89feffd34c89ffe8000000004883c4285b415e415f5dc3cccccc554889e54883ec104989d0488d4dfc8931488d5730488b4720488b77284889c7e8000000004883c4105dc3cccccccccc554889e5415741564154534883ec204989f64889fb4c0332f6c3017408498b06488b5c18ff448b394c8d65c04c89e74c89c6e8000000004c89f74489fe4c89e2ffd34c89e7e8000000004883c4205b415c415e415f5dc3cccccccccccccccccc554889e54889f1488d5730488b4720488b77284889c75de900000000cccccccc4889f8480332a8017408488b16488b4402ff554889e5415741565350488b114c8d75e04989164531ff4c89394889f74c89f6ffd0498b1e4d893e4885db750b4883c4085b415e415f5dc34889dfe800000000be280000004889dfe800000000eb",
+      "target_mask": "ffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffff00000000ff",
+      "anchor_off": 284,
+      "anchor_len": 82,
+      "stub_index": 0
+    },
+    {
+      "name": "ZEMIN_VA_JS_OUTER_DESTROY_JT",
+      "kind": "jt_to_target",
+      "target_pat": "4885ff7425554889e553504889fb4883c728e800000000be300000004889df4883c4085b5de900000000c3cccccccccc554889e54157415641554154534883ec584989d54889f04c8b4708488b4f104939c80f8200000000488b1f48ba66666666666666064929d849c1f80348becdcccccccccccccc4c0fafc649ffc04939d00f870000000048897dc84829d948c1f903480fafce488d34094c39c64c0f47c648be33333333333333034839f14c0f43c24d85c00f84000000004939d00f87000000004989c649c1e0034f8d3c804c89ffe8000000004989c44c89f24c89f04829d8498d3c044939c70f84000000004c8b75c84885ff0f84000000004d89e04d01f84989fc498b450049890424418b45084189442408498b451031c949894d104989442410498b4518498944241849894d18418a452041884424204983c428498b5e084989d74839da0f8500000000498956084d8b2e4c89e84829d0488d34070f85000000004929d74d01fc4989364d896608498b76104d8946104d85ed7577",
+      "target_mask": "ffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffff00000000ffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "anchor_off": 252,
+      "anchor_len": 79,
+      "stub_index": 134
+    },
+    {
+      "name": "ZEMIN_VA_JS_OUTER_INVOKE_JT",
+      "kind": "masked_text",
+      "pat": "e900000000cccccce900000000cccccce900000000cccccccccccccccccccccce900000000cccccce900000000cccccce900000000cccccce900000000cccccce900000000cccccccccccccccccccccce900000000cccccce900000000cccccce900000000cccccccccccccccccccccce900000000cccccce900000000cccccce900000000cccccce900000000cccccce900000000cccccce900000000cccccce900000000cccccce900000000cccccce900000000cccccce900000000cccccce900000000cccccccccccccccccccccce900000000cccccce900000000cccccce900000000cccccce900000000cccccce900000000cccccce900000000cccccce900000000cccccce900000000cccccce900000000cccccce900000000cccccce900000000cccccce900000000cccccce900000000cccccce900000000cccccce900000000cccccce900000000cccccce900000000cccccce900000000cccccce900000000cccccce900000000cccccce900000000cccccce900000000cccccce900000000cccccccccccccccccccccce900000000cccccce900000000cccccce900000000cccccce900000000cccccce900000000cccccce900000000cccccce900000000cccccce900000000cccccce900000000cccccce900000000cccccce900000000cccccccccccccccccccccce900000000cccccce900000000cccccc",
+      "mask": "ff00000000ffffffff00000000ffffffff00000000ffffffffffffffffffffffff00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffffffffffffffffffff00000000ffffffff00000000ffffffff00000000ffffffffffffffffffffffff00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffffffffffffffffffff00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffffffffffffffffffff00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffffffffffffffffffff00000000ffffffff00000000ffffff",
+      "anchor_off": 21,
+      "anchor_len": 12
+    },
+    {
+      "name": "ZEMIN_VA_MAYBE_PROXY_REQUEST",
+      "kind": "masked_text",
+      "pat": "554889e54157415641554154534883ec3885f60f85000000004989ff4885ff0f84000000004c89c34989ce4989d4e8000000004989c5410fb7042466413b85f00000000f8500000000490fbe44241f4889c24885c07905498b542410490fbe8d0f0100004889ce4885c97907498bb5000100004839f20f85000000004885d274",
+      "mask": "ffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffff00000000ffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffff",
+      "anchor_off": 73,
+      "anchor_len": 47
+    },
+    {
+      "name": "ZEMIN_VA_PARSE_HDRS_MIME",
+      "kind": "masked_text",
+      "pat": "554889e5415741564155415453504889d34989f64989ff807e17000f880000000031c041880641884617807b17000f880000000031c088038843174c8d65d741c60424004531ed498b4708498b57104889d14829c148c1f9054d85ed75634839c2744f488d70084531ed488b7ef84c8b0e4929f97430490fbe57374885d20f89",
+      "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "anchor_off": 52,
+      "anchor_len": 76
+    },
+    {
+      "name": "ZEMIN_VA_PA_DELETE_SIZED",
+      "kind": "masked_text",
+      "pat": "554889e54157415641554154534883ec18488b0500000000488b40404c8d2d000000004c89e94829c148c1c9034883f91077534889f34989fe488d0d000000004839c875294c8b3d000000008b0500000000a801753a488b0500000000488b40404929c549c1cd034983fd10771d4c89f74889de31d24883c4185b415c415d41",
+      "mask": "ffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffff00000000ffff00000000ffffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "anchor_off": 93,
+      "anchor_len": 35
+    },
+    {
+      "name": "ZEMIN_VA_PA_NEW",
+      "kind": "masked_text",
+      "pat": "554889e5415741564155415453504c8b3d00000000498b074c8d25000000004c89e14829c148c1c9034883f909776d4889fb488d0d000000004839c87550488b0500000000488b004c89e14829c148c1c9034883f90977494889df31f631d2ffd04989c6488b3d000000008b350000000040f6c601752f4d85f6744b4c89f048",
+      "mask": "ffffffffffffffffffffffffffffffffff00000000ffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffff00000000ffffffffffffffffffffffffffffff",
+      "anchor_off": 69,
+      "anchor_len": 34
+    },
+    {
+      "name": "ZEMIN_VA_REMOTE_ENSURE_PROXY",
+      "kind": "masked_text",
+      "pat": "554889e541565348837f280075764889fbbf08000000e800000000488d0d000000004883c1104889084c8d15000000004c8d1d000000004c8d0d000000004889df31f631d231c94989c041524153e8000000004883c41084c074294c8b7308bf10000000e800000000488d0d000000004889084c897008488b7b28488943284885ff75055b415e5dc3be100000005b415e5de900000000cccccccccccccccccc554889e541565348837f280075724889fbbf08000000e800000000488d0d000000004889084c8d15000000004c8d1d000000004c8d0d000000004889df31f631d231c94989c041524153e8000000004883c41084c074294c8b7308bf10000000e800000000488d0d000000004889084c897008488b7b28488943284885ff75055b415e5dc3be100000005b415e5de900000000cccccccccccccccccccccccccc554889e54157415641554154534881ecd8000000488b471048898508ffffff4885c00f84000000004d89cf89f308cb0fb6c241be02000000440f44f048c74710",
+      "mask": "ffffffffffffffffffffffffffffffffffffffffffffff00000000ffffff00000000ffffffffffffffffffff00000000ffffff00000000ffffff00000000ffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffff00000000ffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffff00000000ffffffffffff00000000ffffff00000000ffffff00000000ffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffff00000000ffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffff",
+      "anchor_off": 307,
+      "anchor_len": 49
+    },
+    {
+      "name": "ZEMIN_VA_RES_REQ_COPY_CTOR",
+      "kind": "masked_text",
+      "pat": "554889e54156534883ec10c6471703488d47034839f80f82000000004989fe488d0d000000004839cf0f97c24839c80f96c008d00f84000000004889f38a0500000000418846020fb705000000006641890631c0418846030f57c0410f114618410f1146230f280d00000000410f114e38410f114e48410f114e58410f114e68",
+      "mask": "ffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffff00000000ffffffffffffffffffffffffffffffff00000000ffffffffff00000000ffffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffffffff",
+      "anchor_off": 78,
+      "anchor_len": 26
+    },
+    {
+      "name": "ZEMIN_VA_RES_REQ_DTOR",
+      "kind": "masked_text",
+      "pat": "554889e5415741564155415453504889fb80bf10070000010f840000000080bbc806000001750c488dbb20060000e80000000080bb80050000010f840000000080bb60050000010f84000000004c8bb3b804000048c783b8040000000000004d85f60f850000000080bbb004000001750c488dbb80030000e80000000080bb58",
+      "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffff00000000ffffffffffffffffff00000000ffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffff00000000ffffff",
+      "anchor_off": 0,
+      "anchor_len": 26
+    },
+    {
+      "name": "ZEMIN_VA_RFHI_EXEC_JS_INTERNAL",
+      "kind": "masked_text",
+      "pat": "554889e54157415641554154534883ec184d89c789cb4189d44989f64989fd488d7dd731f6baffffffffe8000000004183bdc0100000010f86000000004584e4741c498bbd380100004885ff741031f6ba09000000e80000000084c074664983bd880900000075174c89efe8000000004889c7498db588090000e80000000049",
+      "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffff00000000ff",
+      "anchor_off": 0,
+      "anchor_len": 43
+    },
+    {
+      "name": "ZEMIN_VA_RFHI_GET_PROCESS",
+      "kind": "masked_text",
+      "pat": "554889e5488b87180100004885c074198a400484c07512488b8720010000488b40404885c074055dc3",
+      "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "anchor_off": 0,
+      "anchor_len": 41
+    },
+    {
+      "name": "ZEMIN_VA_RFHI_GET_RWH",
+      "kind": "masked_text",
+      "pat": "554889e54156534883ec304885ff741c488b8f680100004885c9754a488b8700010000488b40384885c07531488d3500000000488d5dc84889dfba0d1a0000e8000000004c8d75e84c89f74889dee8000000004c89f7e80000000031c04883c4305b415e5dc3",
+      "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffff00000000ffffffffffffffffffffff00000000ffffffff00000000ffffffffffffffffffffff",
+      "anchor_off": 0,
+      "anchor_len": 47
+    },
+    {
+      "name": "ZEMIN_VA_RFHI_GET_VIEW",
+      "kind": "masked_text",
+      "pat": "554889e54156534883ec304885ff741c488b8f680100004885c97564488b8700010000488b40384885c07531488d3500000000488d5dc84889dfba0d1a0000e8000000004c8d75e84c89f74889dee8000000004c89f7e80000000031c0488b88280300004885c974288a490484c97521488b80300300004883c4305b415e5dc3",
+      "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffff00000000ffffffffffffffffffffff00000000ffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "anchor_off": 0,
+      "anchor_len": 47
+    },
+    {
+      "name": "ZEMIN_VA_RFHI_IS_LIVE",
+      "kind": "masked_text",
+      "pat": "554889e5488b87180100004885c074398a400484c07532488b8720010000488b40404885c0742580b87801000001751580b87901000000750c83bf50070000010f94c05dc3",
+      "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "anchor_off": 0,
+      "anchor_len": 69
+    },
+    {
+      "name": "ZEMIN_VA_RFHI_UPDATE_SUBRES_LOADERS",
+      "kind": "masked_text",
+      "pat": "554889e5415741564154534881ec800100004883bfc00a000000741c4889fb80bfd80c0000007520488b83e00c0000483b83e80c000075104881c4800100005b415c415e415f5dc3",
+      "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "anchor_off": 0,
+      "anchor_len": 72
+    },
+    {
+      "name": "ZEMIN_VA_RPHI_GET_PROCESS",
+      "kind": "masked_text",
+      "pat": "554889e55350488b9f980100004885db7414807b3801740e4883c3084889d84883c4085b5dc3",
+      "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "anchor_off": 0,
+      "anchor_len": 38
+    },
+    {
+      "name": "ZEMIN_VA_RPHI_GET_STORAGE_PART",
+      "kind": "masked_text",
+      "pat": "554889e5488b87b00100005dc3",
+      "mask": "ffffffffffffffffffffffffff",
+      "anchor_off": 0,
+      "anchor_len": 13
+    },
+    {
+      "name": "ZEMIN_VA_RWHI_FWD_KEYBOARD",
+      "kind": "masked_text",
+      "pat": "554889e541574156534883ec384889f34989fe0f57c04c8d7db0410f294720410f294710410f290749c74730000000004c89ffe8000000004c89f74889de4c89fae8000000004c89ffe8000000004883c4385b415e415f5dc3",
+      "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffff00000000ffffffff00000000ffffffffffffffffffffff",
+      "anchor_off": 0,
+      "anchor_len": 52
+    },
+    {
+      "name": "ZEMIN_VA_RWHI_FWD_MOUSE",
+      "kind": "masked_text",
+      "pat": "554889e541574156534883ec384889f34989fe4c8d7db04c89ffe8000000004c89f74889de4c89fae8000000004c89ffe800000000498bbee00000004885ff750b4883c4385b415e415f5dc3",
+      "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffff00000000ffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffff",
+      "anchor_off": 0,
+      "anchor_len": 27
+    },
+    {
+      "name": "ZEMIN_VA_RWHI_FWD_WHEEL",
+      "kind": "masked_text",
+      "pat": "554889e541574156534883ec384889f34989fe4c8d7db04c89ffe8000000004c89f74889de4c89fae8000000004c89ffe8000000004883c4385b415e415f5dc3",
+      "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffff00000000ffffffff00000000ffffffffffffffffffffff",
+      "anchor_off": 0,
+      "anchor_len": 27
+    },
+    {
+      "name": "ZEMIN_VA_RWHI_IME_COMMIT",
+      "kind": "masked_text",
+      "pat": "554889e5415741564154534489c34989ce4989d74989f4488bbf38030000e8000000004c8b18488d0d000000004c29d948c1c9054883f9057728ba210000000fa3ca731e4889c74c89e64c89fa4c89f14189d84531c95b415c415e415f5d41ff6338670fb94002cccccccccccccccccc554889e5535089f3488bbf38030000e8",
+      "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "anchor_off": 45,
+      "anchor_len": 83
+    },
+    {
+      "name": "ZEMIN_VA_RWHI_ON_RFM_AFTER_ACT",
+      "kind": "masked_text",
+      "pat": "554889e5415741564154534883ec704889fb80bf10010000000f84000000004883bb88020000000f8400000000488d8360020000488d4db048894110488d837802000048894108488b83780200004889014889480848898b7802000048c741180000000048c7c2ffffffff83bb90020000000f8500000000488955d0488b75c0",
+      "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffff",
+      "anchor_off": 45,
+      "anchor_len": 71
+    },
+    {
+      "name": "ZEMIN_VA_RWHI_SET_ACTIVE",
+      "kind": "masked_text",
+      "pat": "554889e54088b7890300004883bfd0060000007411488bbfe0060000400fb6f65de9000000005dc3",
+      "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffff",
+      "anchor_off": 0,
+      "anchor_len": 34
+    },
+    {
+      "name": "ZEMIN_VA_RWHI_SET_PAGE_FOCUS",
+      "kind": "masked_text",
+      "pat": "554889e541574156534883ec2889f34989fe48c745d02b0000008a050000000084c00f850000000041889e8803000084db742641c68689030000014531ff4180be00030000000f84000000004c89f7e800000000e9000000004c89f7e80000000084c07457498b86280300004885c00f84000000008a400484c00f8500000000",
+      "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffff00000000ff00000000ffffffff00000000ffffffffffffffffffffffffffffffff00000000ffffffffffffff00000000",
+      "anchor_off": 40,
+      "anchor_len": 32
+    },
+    {
+      "name": "ZEMIN_VA_SET_COOKIE_DESTROY_JT",
+      "kind": "jt_to_target",
+      "target_pat": "4885ff7425554889e553504889fb4883c728e800000000be300000004889df4883c4085b5de900000000c3cccccccccc554889e54157415641554154534883ec584989d54889f04c8b4708488b4f104939c80f8200000000488b1f48ba66666666666666064929d849c1f80348becdcccccccccccccc4c0fafc649ffc04939d00f870000000048897dc84829d948c1f903480fafce488d34094c39c64c0f47c648be33333333333333034839f14c0f43c24d85c00f84000000004939d00f87000000004989c649c1e0034f8d3c804c89ffe8000000004989c44c89f24c89f04829d8498d3c044939c70f84000000004c8b75c84885ff0f84000000004d89e04d01f84989fc498b450049890424418b45084189442408498b451031c949894d104989442410498b4518498944241849894d18418a452041884424204983c428498b5e084989d74839da0f8500000000498956084d8b2e4c89e84829d0488d34070f85000000004929d74d01fc4989364d896608498b76104d8946104d85ed7577",
+      "target_mask": "ffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffff00000000ffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "anchor_off": 252,
+      "anchor_len": 79,
+      "stub_index": 84
+    },
+    {
+      "name": "ZEMIN_VA_SET_COOKIE_OUTER_JT",
+      "kind": "masked_text",
+      "pat": "e900000000cccccce900000000cccccce900000000cccccce900000000cccccce900000000cccccce900000000cccccce900000000cccccce900000000cccccce900000000cccccce900000000cccccccccccccccccccccce900000000cccccce900000000cccccce900000000cccccce900000000cccccce900000000cccccce900000000cccccce900000000cccccce900000000cccccce900000000cccccce900000000cccccce900000000cccccccccccccccccccccce900000000cccccce900000000cccccce900000000cccccccccccccccccccccce900000000cccccce900000000cccccce900000000cccccce900000000cccccce900000000cccccce900000000cccccce900000000cccccce900000000cccccce900000000cccccce900000000cccccce900000000cccccce900000000cccccce900000000cccccccccccccccccccccce900000000cccccce900000000cccccce900000000cccccce900000000cccccce900000000cccccce900000000cccccce900000000cccccc",
+      "mask": "ff00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffffffffffffffffffff00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffffffffffffffffffff00000000ffffffff00000000ffffffff00000000ffffffffffffffffffffffff00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffffffffffffffffffff00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffff",
+      "anchor_off": 77,
+      "anchor_len": 12
+    },
+    {
+      "name": "ZEMIN_VA_SP_GET_COOKIE_MGR",
+      "kind": "masked_text",
+      "pat": "554889e5415741564154534883ec204889fb4c8db7180300004883bf28030000004c8bbf200300000f85000000004d85ff0f8400000000498dbfe001000031f6e80000000084c00f84000000004180bf88010000010f84000000004883bb40030000007414488b83400300004883c4205b415c415e415f5dc3",
+      "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffff00000000ffffffffffffffffffff00000000ffffffff00000000ffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "anchor_off": 0,
+      "anchor_len": 42
+    },
+    {
+      "name": "ZEMIN_VA_SURF_COPY_INVOKE_JT",
+      "kind": "jt_to_target",
+      "target_pat": "4889f8488b4f20488b7f3048037828f6c101740d554889e5488b07488b4c08ff5dffe1cccccccccccccccccccccccccc554889e54883c7f85de900000000cccc554889e54157415641554154534883ec384989fc49bd00000000fcffffff4c8d77344c89f04c21e8488945b8483b05000000000f84000000004c8975a8418a44",
+      "target_mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffff00000000ffffffffffffff",
+      "anchor_off": 0,
+      "anchor_len": 58,
+      "stub_index": 943
+    },
+    {
+      "name": "ZEMIN_VA_THREAD_POOL_POST_DELAYED",
+      "kind": "masked_text",
+      "pat": "554889e54157415641554154534881ec980000004d89c44889cb4989d64989f548897dd049bfffffffffffffff7fe8000000004889c1488b050000000048d1e8bae803000048f7e248c7c2ffffffff480f41d04885d2490f48d731ff4d85e40f85000000004531e4f3410f6f4500410f104d100f298d50ffffff660f7f8540ff",
+      "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "anchor_off": 0,
+      "anchor_len": 47
+    },
+    {
+      "name": "ZEMIN_VA_TIME_NOW",
+      "kind": "masked_text",
+      "pat": "554889e54883ec20488b0500000000488d0d000000004829c148c1c9034883f9037752488d0d000000004839c8753f0f57c00f2945f048c745e800000000488d7df0488d75e8e80000000085c0752b48694df040420f0048034df848b800408648965e29004801c84883c4205dc3",
+      "mask": "ffffffffffffffffffffff00000000ffffff00000000ffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "anchor_off": 75,
+      "anchor_len": 35
+    },
+    {
+      "name": "ZEMIN_VA_TIME_TICKS_NOW",
+      "kind": "masked_text",
+      "pat": "554889e54883ec10488b0500000000488d0d000000004829c148c1c9034883f9037762488d0d000000004839c8754d0f57c00f2945f0488d75f0bf01000000e80000000085c0754248694df040420f00703148b8cff753e3a59bc42048f76df84889d048c1e83f48c1fa074801c24801d170104889c84883c4105dc3",
+      "mask": "ffffffffffffffffffffff00000000ffffff00000000ffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "anchor_off": 68,
+      "anchor_len": 56
+    },
+    {
+      "name": "ZEMIN_VA_URL_CLI_ON_COMPLETE",
+      "kind": "masked_text",
+      "pat": "554889e54157415641554154534881ec98000000488975d048897dc80f57c04c8da540ffffff410f29442460410f29442450410f29442440410f29442430410f29442420410f29442410410f29042449c7442470000000004531f64c89e7be347c567f31d231c9e8000000004c8dad48ffffffbe100000004c89efe800000000",
+      "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffff00000000",
+      "anchor_off": 0,
+      "anchor_len": 104
+    },
+    {
+      "name": "ZEMIN_VA_URL_CLI_ON_RECV_RESP",
+      "kind": "masked_text",
+      "pat": "554889e54157415641554154534881ecb800000048894dc0488955c8488975d048897db80f57c0488d9d20ffffff0f2943600f2943500f2943400f2943300f2943200f2943100f29034531ed4c896b704889dfbe980d9a1a31d231c9e8000000004c8db528ffffffbe280000004c89f7e8000000004989c4498b46104ac70420",
+      "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffff",
+      "anchor_off": 0,
+      "anchor_len": 93
+    },
+    {
+      "name": "ZEMIN_VA_URL_CLI_ON_XFER_SIZE",
+      "kind": "masked_text",
+      "pat": "554889e54157415641554154534883ec784189f74989fe0f57c0488d9d60ffffff0f2943600f2943500f2943400f2943300f2943200f2943100f290348c74370000000004889dfbe44c4871331d231c9e8000000004c8da568ffffffbe100000004c89e7e8000000004989c5498b7c24104801c7e800000000498b4424104689",
+      "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffff00000000ffffffffffffff",
+      "anchor_off": 0,
+      "anchor_len": 81
+    },
+    {
+      "name": "ZEMIN_VA_URL_FAC_CREATE_START",
+      "kind": "masked_text",
+      "pat": "554889e54157415641554154534881eca80000004d89cf4c8945c8894dd08955d44889f348897dc00f57c04c8dad30ffffff410f294560410f294550410f294540410f294530410f294520410f294510410f29450031c0498945704c89efbeaec4fc0831d231c9e8000000004c8da538ffffffbe300000004c89e7e800000000",
+      "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffff00000000",
+      "anchor_off": 0,
+      "anchor_len": 104
+    },
+    {
+      "name": "ZEMIN_VA_URL_RESP_HEAD_CTOR",
+      "kind": "masked_text",
+      "pat": "554889e54156534889fb0f57c90f114f400f114f300f114f200f114f100f110f660f76c0f30f7f47500f114f604531f644887770448877784883c77c4488b3b0010000664489b3ee0100004488b3f00100004488b3f4010000bac500000031f6e800000000660fefc0f30f7f83b8010000f30f7f83c8010000f30f7f83d801",
+      "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "anchor_off": 0,
+      "anchor_len": 97
+    },
+    {
+      "name": "ZEMIN_VA_URL_RESP_HEAD_DTOR",
+      "kind": "masked_text",
+      "pat": "554889e5415741564155415453504889fb4c8bb76804000048c78768040000000000004d85f674154c89f7e800000000be300000004c89f7e800000000488bbb480400004885ff0f85000000004883bb28040000000f85000000004c8bb30804000048c78308040000000000004d85f674154c89f7e800000000bec80400004c",
+      "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffff00000000ffffffffffffffffffffffff00000000ffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffff",
+      "anchor_off": 0,
+      "anchor_len": 44
+    },
+    {
+      "name": "ZEMIN_VA_WCI_GET_FOCUSED_RWH",
+      "kind": "masked_text",
+      "pat": "488d0500000000483907756c554889e54156534889f34989fe488bbf080a0000e8000000004839c3740c4889d85b415e5dc3",
+      "mask": "ffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffff",
+      "anchor_off": 7,
+      "anchor_len": 26
+    },
+    {
+      "name": "ZEMIN_VA_WC_ABOUT_TO_BE_DISCARDED",
+      "kind": "masked_text",
+      "pat": "554889e54883ec10488d4df84889314881c748010000bea903000031d2e8000000004883c4105dc3",
+      "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffff",
+      "anchor_off": 0,
+      "anchor_len": 30
+    },
+    {
+      "name": "ZEMIN_VA_WC_DEC_CAPTURER",
+      "kind": "masked_text",
+      "pat": "554889e5415741564154534883ec1089cb4189d74189f44989fe48c745d82b0000008a050000000084c00f85000000004584e4750941ff8e040b0000eb0741ff8e080b00004584ff740741ff8ea00b00004180be8b01000000742348c745d82b0000008a050000000084c00f85000000004883c4105b415c415e415f5dc3",
+      "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffff00000000ffffffffffffffffffffffffff",
+      "anchor_off": 48,
+      "anchor_len": 53
+    },
+    {
+      "name": "ZEMIN_VA_WC_DID_FINISH_NAVIGATION",
+      "kind": "masked_text",
+      "pat": "554889e5415741564154534883ec204889fb488975d848c745c0690000008a050000000084c00f8500000000e8000000004989c6488dbb48010000488d4dd8bea100000031d2e800000000e80000000031c94c39f00f99c148baffffffffffffff7f4801ca4c29f0480f40c2488945d0488b3d000000004885ff0f8400000000",
+      "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffff00000000ff00000000ffffffffffffffffffffffffffffffffffffffffffff00000000ff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffff00000000",
+      "anchor_off": 80,
+      "anchor_len": 35
+    },
+    {
+      "name": "ZEMIN_VA_WC_DID_START_NAVIGATION",
+      "kind": "masked_text",
+      "pat": "554889e54157415641554154534881ecd80000004989fe488975c048c745a0690000008a050000000084c00f8500000000488b5e70488b43084885c00f8400000000488d0d0000000048390e0f8500000000488d90b0020000488d0d0000000048390d00000000488955b80f85000000004839da0f8400000000c745d000",
+      "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffff00000000ffffffffffffffffffffffffff00000000ffffff00000000ffffffffff00000000ffffffffffffffffffff00000000ffffff00000000ffffffffffff00000000ffffffffff00000000ffffffff",
+      "anchor_off": 0,
+      "anchor_len": 37
+    },
+    {
+      "name": "ZEMIN_VA_WC_DISCARD",
+      "kind": "masked_text",
+      "pat": "554889e541574156534883ec184889f34989fe488975e0488d3d00000000e80000000084c0747f4180bec0060000007414488d7de0e8000000004883c4185b415e415f5dc3",
+      "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ff00000000ffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffff",
+      "anchor_off": 0,
+      "anchor_len": 26
+    },
+    {
+      "name": "ZEMIN_VA_WC_DOC_ONLOAD_COMPLETED",
+      "kind": "masked_text",
+      "pat": "554889e54156534883ec204889fb488975e848c745d82b0000008a050000000084c00f85000000004889f7e80000000084c00f8400000000488b7de8e800000000488b7de84885c00f8500000000488d05000000004839070f85000000004883bf68010000000f850000000083bfc0100000030f850000000080bf280a000001",
+      "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffffff00000000ffffffffffffffffff00000000ffffff00000000ffffffffff00000000ffffffffffffffffffff00000000ffffffffffffffffff00000000ffffffffffffff",
+      "anchor_off": 0,
+      "anchor_len": 28
+    },
+    {
+      "name": "ZEMIN_VA_WC_DOM_CONTENT_LOADED",
+      "kind": "masked_text",
+      "pat": "554889e54156534883ec204889fb488975e048c745d02b0000008a050000000084c00f8500000000e8000000004989c64881c348010000488d55e0bee90000004889dfe800000000e80000000031c94c39f00f99c148baffffffffffffff7f4801ca4c29f0480f40c2488945e8488b3d000000004885ff7424488d75e8e81e2c",
+      "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffff00000000ff00000000ffffffffffffffffffffffffffffffffffffffffffffff00000000ff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffff",
+      "anchor_off": 77,
+      "anchor_len": 35
+    },
+    {
+      "name": "ZEMIN_VA_WC_DTOR_COMPLETE",
+      "kind": "masked_text",
+      "pat": "554889e54157415641554154534883ec184889fb488d0500000000488907488d0d0000000048894f08488d0d0000000048894f20488d0d0000000048894f28488d0d0000000048894f30488d0d0000000048894f38488d0d0000000048894f40488d0d0000000048894f48488d0d0000000048894f50488d0d0000000048894f",
+      "mask": "ffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffff00000000ffffffffffffff00000000ffffffffffffff00000000ffffffffffffff00000000ffffffffffffff00000000ffffffffffffff00000000ffffffffffffff00000000ffffffffffffff00000000ffffffffffffff00000000ffffff",
+      "anchor_off": 0,
+      "anchor_len": 23
+    },
+    {
+      "name": "ZEMIN_VA_WC_FROM_FTN_ID",
+      "kind": "masked_text",
+      "pat": "554889e5534883ec28897de448c745d8cf0000008a050000000084c00f8500000000e8000000004885c074564889c348c745d0cf0000008a050000000084c00f8500000000488bbb58050000e8000000004889c348c745f0cf0000008a050000000084c0753e48c745f0cf0000008a050000000084c0750e4889d84883c4285b",
+      "mask": "ffffffffffffffffffffffffffffffffffffffffffff00000000ffffffff00000000ff00000000ffffffffffffffffffffffffffffffffffff00000000ffffffff00000000ffffffffffffffff00000000ffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffff00000000ffffffffffffffffffffffff",
+      "anchor_off": 0,
+      "anchor_len": 22
+    },
+    {
+      "name": "ZEMIN_VA_WC_FROM_RFH",
+      "kind": "masked_text",
+      "pat": "554889e5534883ec2848897dd848c745e8cf0000008a050000000084c00f850000000048897dd048c745e8cf0000008a050000000084c00f85000000004885ff7440488b8708010000488d58d84885c0480f44d848c745f0cf0000008a050000000084c0752048c745f0cf0000008a050000000084c0752c4889d84883c4285b",
+      "mask": "ffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffff00000000ffffffffffffffffffffffffffff00000000ffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffff00000000ffffffffffffffffffffffff",
+      "anchor_off": 61,
+      "anchor_len": 33
+    },
+    {
+      "name": "ZEMIN_VA_WC_INC_CAPTURER",
+      "kind": "masked_text",
+      "pat": "554889e54157415641554154534883ec584589ce4589c74189cc4889d34989f548897db848c745c02b0000008a050000000084c00f85000000004584e4754841ff85040b0000eb46488b034989856c0e0000498db5640e00004c89efe800000000eb5e4983bdb00b0000000f84000000004983bdb80b00000075574983bdb00b",
+      "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffff",
+      "anchor_off": 0,
+      "anchor_len": 46
+    },
+    {
+      "name": "ZEMIN_VA_WC_IS_LOADING",
+      "kind": "masked_text",
+      "pat": "554889e54881c70002000031f65de900000000cccccccccccccccccccccccccc554889e54157415641554154534883ec2841bf020000004883bf78040000000f85000000004889fa8975d4488b8708080000488b8f280800004885c90f850000000083b8b0070000000f85000000004c8d7db84c89ff4889d6e8000000004d8b",
+      "mask": "ffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffff00000000ffffffffffffffffffffff00000000ffff",
+      "anchor_off": 19,
+      "anchor_len": 46
+    },
+    {
+      "name": "ZEMIN_VA_WC_RENDER_FRAME_CREATED",
+      "kind": "masked_text",
+      "pat": "554889e54156534883ec204889fb488975e848c745d02b0000008a050000000084c00f8500000000488d05000000004839060f85000000004883be68010000000f850000000083bec010000003757980be280a0000010f8400000000488b86380100004885c00f8400000000488b48084885c90f8400000000488d91b0020000",
+      "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffff00000000ffffff00000000ffffffffff00000000ffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffff00000000ffffffffffffffffff00000000ffffffffffffff",
+      "anchor_off": 0,
+      "anchor_len": 28
+    },
+    {
+      "name": "ZEMIN_VA_WC_RENDER_VIEW_TERMINATED",
+      "kind": "masked_text",
+      "pat": "554889e54157415641554154534883ec684189ce8955c84989f44989ff4889759848c745882b0000008a050000000084c00f85000000004180bf8b010000000f8500000000498b8c24f000000080b9a9020000000f850000000083b9a0020000034c89e00f8400000000498b8f080a0000483b81000100000f8500000000498b",
+      "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffff00000000ffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffff00000000ffff",
+      "anchor_off": 0,
+      "anchor_len": 43
+    },
+    {
+      "name": "ZEMIN_VA_IPR_CREATE_CALL_A",
+      "kind": "site_offset",
+      "from": "ZEMIN_VA_IPR_CTOR",
+      "delta": 1089,
+      "opcode": 232
+    },
+    {
+      "name": "ZEMIN_VA_IPR_CREATE_CALL_B",
+      "kind": "site_offset",
+      "from": "ZEMIN_VA_IPR_CTOR",
+      "delta": 1302,
+      "opcode": 232
+    },
+    {
+      "name": "_HELPER_RIP_FOR_ZEMIN_VA_GLOBAL_BROWSER_TASK_EXEC",
+      "kind": "masked_text",
+      "pat": "554889e55350488b05000000004885c0743c488b1848c700000000004885db741c4889dfe800000000bea80100004889dfe800000000488b0500000000488b581048c74010000000004885db75074883c4085b5dc34889dfe800000000be300000004889df4883c4085b5de900000000554889e54156534889fb4c8bb7a00100",
+      "mask": "ffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffff00000000ffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffff",
+      "anchor_off": 61,
+      "anchor_len": 28
+    },
+    {
+      "name": "ZEMIN_VA_GLOBAL_BROWSER_TASK_EXEC",
+      "kind": "rip_target",
+      "from": "_HELPER_RIP_FOR_ZEMIN_VA_GLOBAL_BROWSER_TASK_EXEC",
+      "span": 128,
+      "ordinal": 0,
+      "addend": 0
+    },
+    {
+      "name": "_HELPER_RIP_FOR_ZEMIN_VA_GLOBAL_THREAD_POOL",
+      "kind": "masked_text",
+      "pat": "488b3d00000000488d1500000000488db548ffffff4889c1e80000000049895f304885db0f8500000000e900000000488b583048c74030000000004885db0f8400000000f0ff0b0f85000000004889dfe800000000be280200004889dfe800000000e900000000488d3d00000000e80000000085c00f840000000048c7057d2b",
+      "mask": "ffffff00000000ffffff00000000ffffffffffffffffffffff00000000ffffffffffffffffff00000000ff00000000ffffffffffffffffffffffffffffffffff00000000ffffffffff00000000ffffffff00000000ffffffffffffffffff00000000ff00000000ffffff00000000ff00000000ffffffff00000000ffffffffff",
+      "anchor_off": 47,
+      "anchor_len": 17
+    },
+    {
+      "name": "ZEMIN_VA_GLOBAL_THREAD_POOL",
+      "kind": "rip_target",
+      "from": "_HELPER_RIP_FOR_ZEMIN_VA_GLOBAL_THREAD_POOL",
+      "span": 128,
+      "ordinal": 0,
+      "addend": 0
+    },
+    {
+      "name": "ZEMIN_VA_MOJO_THUNKS_BASE",
+      "kind": "rip_target",
+      "from": "ZEMIN_VA_SP_GET_COOKIE_MGR",
+      "span": 1024,
+      "ordinal": 6,
+      "addend": 0
+    },
+    {
+      "name": "_HELPER_RIP_FOR_ZEMIN_VA_RODATA_THREADPOOL_TRAITS",
+      "kind": "masked_text",
+      "pat": "488b3d00000000488d1500000000488db548ffffff4889c1e80000000049895f304885db0f8500000000e900000000488b583048c74030000000004885db0f8400000000f0ff0b0f85000000004889dfe800000000be280200004889dfe800000000e900000000488d3d00000000e80000000085c00f840000000048c7057d2b",
+      "mask": "ffffff00000000ffffff00000000ffffffffffffffffffffff00000000ffffffffffffffffff00000000ff00000000ffffffffffffffffffffffffffffffffff00000000ffffffffff00000000ffffffff00000000ffffffffffffffffff00000000ff00000000ffffff00000000ff00000000ffffffff00000000ffffffffff",
+      "anchor_off": 47,
+      "anchor_len": 17
+    },
+    {
+      "name": "ZEMIN_VA_RODATA_THREADPOOL_TRAITS",
+      "kind": "rip_target",
+      "from": "_HELPER_RIP_FOR_ZEMIN_VA_RODATA_THREADPOOL_TRAITS",
+      "span": 128,
+      "ordinal": 1,
+      "addend": 0
+    },
+    {
+      "name": "_HELPER_METH_FOR_ZEMIN_VT_NATIVE_WEB_KEY_EVENT",
+      "kind": "masked_text",
+      "pat": "554889e5488d0500000000488907488b7f784885ff741b488b07488d0d000000004829c148c1c9064883f90a77065dff60085dc3",
+      "mask": "ffffffffffffff00000000ffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffffff",
+      "anchor_off": 33,
+      "anchor_len": 19
+    },
+    {
+      "name": "ZEMIN_VT_NATIVE_WEB_KEY_EVENT",
+      "kind": "vtable_from_method",
+      "method": "_HELPER_METH_FOR_ZEMIN_VT_NATIVE_WEB_KEY_EVENT",
+      "slot_off": 0,
+      "hit_index": 0
+    },
+    {
+      "name": "ZEMIN_VT_NAVIGATION_REQUEST",
+      "kind": "vtable_from_method",
+      "method": "ZEMIN_VA_RFHI_GET_PROCESS",
+      "slot_off": 2296,
+      "hit_index": 0
+    },
+    {
+      "name": "ZEMIN_VT_RENDER_FRAME_HOST_IMPL",
+      "kind": "vtable_from_method",
+      "method": "ZEMIN_VA_RFHI_GET_PROCESS",
+      "slot_off": 120,
+      "hit_index": 0
+    },
+    {
+      "name": "ZEMIN_VT_RENDER_PROCESS_HOST_IMPL",
+      "kind": "vtable_from_method",
+      "method": "ZEMIN_VA_RPHI_GET_PROCESS",
+      "slot_off": 312,
+      "hit_index": 0
+    },
+    {
+      "name": "ZEMIN_VT_RENDER_WIDGET_HOST_IMPL",
+      "kind": "vtable_from_method",
+      "method": "ZEMIN_VA_RWHI_FWD_KEYBOARD",
+      "slot_off": 96,
+      "hit_index": 0
+    },
+    {
+      "name": "ZEMIN_VT_WC_RWH_DELEGATE",
+      "kind": "vtable_from_method",
+      "method": "ZEMIN_VA_RPHI_GET_STORAGE_PART",
+      "slot_off": 4304,
+      "hit_index": 6
+    },
+    {
+      "name": "ZEMIN_VT_WEB_CONTENTS_IMPL",
+      "kind": "vtable_from_method",
+      "method": "ZEMIN_VA_WCI_GET_FOCUSED_RWH",
+      "slot_off": 3152,
+      "hit_index": 0
+    },
+    {
+      "name": "_HELPER_METH_FOR_ZEMIN_VT_WEB_MOUSE_EVENT",
+      "kind": "masked_text",
+      "pat": "554889e55dc3",
+      "mask": "ffffffffffff",
+      "anchor_off": 0,
+      "anchor_len": 6
+    },
+    {
+      "name": "ZEMIN_VT_WEB_MOUSE_EVENT",
+      "kind": "vtable_from_method",
+      "method": "_HELPER_METH_FOR_ZEMIN_VT_WEB_MOUSE_EVENT",
+      "slot_off": 0,
+      "hit_index": 10181
+    },
+    {
+      "name": "_HELPER_METH_FOR_ZEMIN_VT_WEB_MOUSE_WHEEL_EVENT",
+      "kind": "masked_text",
+      "pat": "554889e55dc3",
+      "mask": "ffffffffffff",
+      "anchor_off": 0,
+      "anchor_len": 6
+    },
+    {
+      "name": "ZEMIN_VT_WEB_MOUSE_WHEEL_EVENT",
+      "kind": "vtable_from_method",
+      "method": "_HELPER_METH_FOR_ZEMIN_VT_WEB_MOUSE_WHEEL_EVENT",
+      "slot_off": 0,
+      "hit_index": 10182
+    },
+    {
+      "name": "ZEMIN_OFF_BTE_UI_HANDLE",
+      "kind": "struct_const",
+      "value": 8
+    },
+    {
+      "name": "ZEMIN_OFF_COMPLETION_STATUS_BYTES",
+      "kind": "struct_const",
+      "value": 272
+    },
+    {
+      "name": "ZEMIN_OFF_FTN_CURRENT_RFH",
+      "kind": "struct_const",
+      "value": 1368
+    },
+    {
+      "name": "ZEMIN_OFF_GURL_IS_VALID",
+      "kind": "struct_const",
+      "value": 24
+    },
+    {
+      "name": "ZEMIN_OFF_HTTP_RESP_HDRS_BYTES",
+      "kind": "struct_const",
+      "value": 64
+    },
+    {
+      "name": "ZEMIN_OFF_RES_REQ_BYTES",
+      "kind": "struct_const",
+      "value": 1816
+    },
+    {
+      "name": "ZEMIN_OFF_RFHI_CHILDREN_BEGIN",
+      "kind": "struct_const",
+      "value": 336
+    },
+    {
+      "name": "ZEMIN_OFF_RFHI_CHILDREN_END",
+      "kind": "struct_const",
+      "value": 344
+    },
+    {
+      "name": "ZEMIN_OFF_RFHI_LAST_COMMITTED_URL",
+      "kind": "struct_const",
+      "value": 384
+    },
+    {
+      "name": "ZEMIN_OFF_RFHI_LIFECYCLE_STATE",
+      "kind": "struct_const",
+      "value": 4288
+    },
+    {
+      "name": "ZEMIN_OFF_RFHI_PARENT_RFH",
+      "kind": "struct_const",
+      "value": 360
+    },
+    {
+      "name": "ZEMIN_OFF_RFHI_RENDER_VIEW_HOST",
+      "kind": "struct_const",
+      "value": 256
+    },
+    {
+      "name": "ZEMIN_OFF_RFHI_ROUTING_ID",
+      "kind": "struct_const",
+      "value": 1864
+    },
+    {
+      "name": "ZEMIN_OFF_RPHI_CHILD_PROCESS_ID",
+      "kind": "struct_const",
+      "value": 416
+    },
+    {
+      "name": "ZEMIN_OFF_RWHI_DELEGATE",
+      "kind": "struct_const",
+      "value": 216
+    },
+    {
+      "name": "ZEMIN_OFF_THUNK_BEGIN_READ",
+      "kind": "struct_const",
+      "value": 176
+    },
+    {
+      "name": "ZEMIN_OFF_THUNK_CLOSE",
+      "kind": "struct_const",
+      "value": 24
+    },
+    {
+      "name": "ZEMIN_OFF_THUNK_CREATE_PIPE",
+      "kind": "struct_const",
+      "value": 136
+    },
+    {
+      "name": "ZEMIN_OFF_THUNK_END_READ",
+      "kind": "struct_const",
+      "value": 184
+    },
+    {
+      "name": "ZEMIN_OFF_THUNK_WRITE_DATA",
+      "kind": "struct_const",
+      "value": 144
+    },
+    {
+      "name": "ZEMIN_OFF_UI_HANDLE_USER_BLOCKING",
+      "kind": "struct_const",
+      "value": 48
+    },
+    {
+      "name": "ZEMIN_OFF_URL_RESP_HEAD_BYTES",
+      "kind": "struct_const",
+      "value": 1144
+    },
+    {
+      "name": "ZEMIN_OFF_WC_HIDDEN_CAPTURER",
+      "kind": "struct_const",
+      "value": 2820
+    },
+    {
+      "name": "ZEMIN_OFF_WC_IS_BEING_DESTROYED",
+      "kind": "struct_const",
+      "value": 395
+    },
+    {
+      "name": "ZEMIN_OFF_WC_OUTER_WEB_CONTENTS",
+      "kind": "struct_const",
+      "value": 440
+    },
+    {
+      "name": "ZEMIN_OFF_WC_PRIMARY_MAIN_RFH",
+      "kind": "struct_const",
+      "value": 2568
+    },
+    {
+      "name": "ZEMIN_OFF_WC_RWH_DELEGATE_SUBOBJ",
+      "kind": "struct_const",
+      "value": 56
+    },
+    {
+      "name": "ZEMIN_VTOFF_CM_GET_COOKIE_LIST",
+      "kind": "struct_const",
+      "value": 32
+    },
+    {
+      "name": "ZEMIN_VTOFF_CM_SET_COOKIE",
+      "kind": "struct_const",
+      "value": 40
+    },
+    {
+      "name": "ZEMIN_VTOFF_NAV_GET_ID",
+      "kind": "struct_const",
+      "value": 16
+    },
+    {
+      "name": "ZEMIN_VTOFF_NAV_GET_URL",
+      "kind": "struct_const",
+      "value": 32
+    },
+    {
+      "name": "ZEMIN_VTOFF_NAV_HAS_COMMITTED",
+      "kind": "struct_const",
+      "value": 456
+    },
+    {
+      "name": "ZEMIN_VTOFF_NAV_IS_PRIMARY_MAIN",
+      "kind": "struct_const",
+      "value": 64
+    },
+    {
+      "name": "ZEMIN_VTOFF_NAV_IS_SAME_DOCUMENT",
+      "kind": "struct_const",
+      "value": 416
+    },
+    {
+      "name": "ZEMIN_VTOFF_RPHI_GET_PROCESS",
+      "kind": "struct_const",
+      "value": 312
+    },
+    {
+      "name": "ZEMIN_VTOFF_RWHV_COPY_FROM_SURF",
+      "kind": "struct_const",
+      "value": 296
+    },
+    {
+      "name": "ZEMIN_VTOFF_RWHV_GET_BOUNDS",
+      "kind": "struct_const",
+      "value": 128
+    },
+    {
+      "name": "ZEMIN_VTOFF_RWHV_GET_DSF",
+      "kind": "struct_const",
+      "value": 336
+    },
+    {
+      "name": "ZEMIN_VTOFF_RWHV_IS_SURF_AVAIL",
+      "kind": "struct_const",
+      "value": 288
+    }
+  ]
+}

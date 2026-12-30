@@ -1,0 +1,6 @@
+#include "syms_capabilities.h"
+#include "cap_script.inc"
+#include "cap_surface.inc"
+#include "cap_input.inc"
+#include "cap_loader.inc"
+#include "cap_store.inc"
